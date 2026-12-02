@@ -98,3 +98,41 @@ npm run deploy
 ```
 
 Identidade visual conforme o manual de marca do Sistema COFFITO/CREFITOs: verdes #132717, #48AE75 e #92CFA0; tipografia Acumin Pro, com Archivo como alternativa; logo no fundo branco, na versão reduzida em tamanhos pequenos.
+
+## Estado atual e próximos passos (atualizado em 02/12/2026)
+
+### No ar
+- Endereço: `https://selic-15.leniogoularte.workers.dev`. O Worker é publicado com `npx wrangler deploy`. Banco D1 `selic-15`, cujo ID está em `wrangler.jsonc`.
+- Login: Cloudflare Access, equipe `selic15`, código por e-mail (One-time PIN). A política da aplicação libera o e-mail do administrador e deve incluir a regra "Emails ending in" com o domínio institucional. Quem entra pela primeira vez fica "aguardando aprovação" até um administrador aprovar em Configurações.
+- Abas, em ordem: Painel · Fluxo de processos · Tarefas da equipe · Contratos · Linha do tempo · Calendário · Gestores e fiscais · Parcerias · Painel do PCA · Indicadores · Como usar? · Tabela · Configurações (só administradores).
+- Dados: 113 processos (inclui `correios-2021`, criado para vincular o contrato antigo dos Correios), 27 contratos, todos vinculados a processo e com estado "Em execução", e 29 tarefas.
+
+### Regras e decisões já tomadas
+- Todo contrato pertence a um processo, o que o servidor confere. O contrato nasce sozinho quando o processo entra numa coluna de etapa "Em execução".
+- Estado do contrato: Em execução, Suspenso ou Finalizado, com "Data do estado". Prazo indeterminado é aceito. Finalizados e suspensos não geram alerta de vencimento.
+- Número SEI: padrão do CREFITO-15 com 18 dígitos (`15.15XX.NNNNNN/AAAA-NN`) ou padrão federal com 17 dígitos (outros órgãos). O sistema formata ao digitar e avisa duplicidade ignorando os 2 últimos dígitos.
+- Sem gamificação de pontos. Metas da equipe, linha de tendência e "Marcos" foram retirados a pedido.
+- Exclusões são lógicas: o campo `deleted=1` fica no banco, e o Desfazer restaura.
+- O relatório diário por e-mail (Brevo) está **desativado**, sem tela de configuração. O código continua em `src/relatorio.js`.
+- Identidade visual: manual do CREFITO-15, com Acumin Pro e Archivo como alternativa. Planilhas exportadas saem em Palatino Linotype, com autor Lenio Goularte.
+
+### Notas técnicas para quem continuar
+- Página, imagens e ExcelJS vão **embutidos no Worker** (regras em `wrangler.jsonc`). O envio de arquivos estáticos pela Cloudflare falha no ambiente de nuvem do Claude Code por causa do proxy. ExcelJS existe em duas cópias: `public/vendor/exceljs.min.js`, para o navegador, e `src/vendor/exceljs.cjs`, para o Worker.
+- Teste local: criar `.dev.vars` (ignorado pelo git) com `ACCESS_TEAM_DOMAIN=""`, `ACCESS_AUD=""` e `DEV_SEM_LOGIN="1"`, e rodar `npx wrangler dev`. O cabeçalho `X-Dev-Email` simula outro usuário, só nesse modo.
+- O ambiente de nuvem do Claude Code não acessa `*.workers.dev`. A conferência do site publicado é feita pelo usuário, e a dos dados pela API do D1.
+- Mudanças de dados em produção foram feitas pela API do D1. Toda alteração de esquema fica em `migracoes/`.
+
+### Pendências e ideias, por prioridade sugerida
+1. **Cópia de segurança automática** fora da Cloudflare. Hoje só existe o histórico do D1 e o "Exportar tudo" manual.
+2. **Agrupar as abas em menus**: Início, Processos, Contratos, Equipe, Ajuda/Configurações.
+3. **"Aguardando…" com data para cobrar**, **"Minha mesa"** e **andamento com 1 clique**.
+4. **Migrar para conta Cloudflare do CREFITO**, deixar o repositório privado e, se quiser, trocar o endereço para `*.pages.dev`. Falta escolher o nome.
+5. Valores financeiros (estimado, contratado, dotação), data de início e aditivos dos contratos.
+6. Tutorial de primeiro acesso. Faltam decisões: mini-teste, perfis gestor/fiscal e combinados do setor.
+7. Padronizar as exclusões de agenda, parcerias e equipe na janela "Tem certeza?".
+8. Responsável da SELIC por processo, link para o SEI, busca geral, histórico completo para o administrador, pauta semanal, tarefas automáticas de renovação e instalação como aplicativo.
+9. Ajustes de dados que dependem do setor:
+   - marcar como Finalizado os seguros vencidos substituídos pelo emergencial;
+   - marcar "prazo indeterminado" onde couber (ex.: energia elétrica);
+   - decidir quais dos processos em execução sem contrato devem ter contrato;
+   - completar empresa e vigência dos contratos marcados "completar dados".
