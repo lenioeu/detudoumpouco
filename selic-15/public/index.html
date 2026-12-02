@@ -424,16 +424,29 @@ function aplicarConfig(){const q=S.config.get('quadro');COLUNAS=q?.colunas?.leng
   FASES=COLUNAS.map(c=>[c.id,c.nome]);FNOME=Object.fromEntries(FASES);CMETA=Object.fromEntries(COLUNAS.map(c=>[c.id,c]))}
 const SETORES_PADRAO=['DIRETORIA','PRESIDÊNCIA','SEFIN','SELIC'];
 const SETORES=()=>{const l=S.config.get('setores')?.lista;return Array.isArray(l)?l:SETORES_PADRAO};
-// Etiquetas dos processos: lista configurável (nome e cor) em config/etiquetas. Só aparecem na tela (fora do Excel e dos indicadores).
+// Etiquetas: duas listas configuráveis (nome e cor), uma para processos (config/etiquetas) e outra para contratos (config/etiquetasContratos).
+// Só aparecem na tela: ficam fora do Excel e dos indicadores.
 const ET_CORES={verde:['#e3f4ea','#1d6b3f','#2f8a57'],azul:['#e2ecfb','#1f4f96','#2f5fa8'],roxo:['#efe4f8','#6a3596','#8a4fb8'],laranja:['#fdebd6','#8a4a00','#d97706'],
   vermelho:['#fbe0de','#a11d1d','#c62828'],amarelo:['#fff3c4','#6b4e00','#e0a800'],rosa:['#fce4ef','#9b1d5a','#d63384'],cinza:['#eceff1','#40484d','#78828a']};
 const ETIQUETAS_PADRAO=[{id:'et-aguarda-setor',nome:'Aguardando setor demandante',cor:'laranja'},{id:'et-aguarda-jur',nome:'Aguardando jurídico',cor:'roxo'},
   {id:'et-pesquisa',nome:'Pesquisa de preços',cor:'azul'},{id:'et-impugnacao',nome:'Impugnação ou recurso',cor:'vermelho'},{id:'et-presidencia',nome:'Prioridade da presidência',cor:'verde'}];
-const ETIQUETAS=()=>{const l=S.config.get('etiquetas')?.lista;return Array.isArray(l)?l:ETIQUETAS_PADRAO};
-const etiquetasDe=p=>{const m=new Map(ETIQUETAS().map(e=>[e.id,e]));return (p.etiquetas||[]).map(id=>m.get(id)).filter(Boolean)};
+const ETIQUETAS_CONTR_PADRAO=[{id:'etc-renovacao',nome:'Renovação',cor:'verde'},{id:'etc-aditivo',nome:'Aditivo',cor:'azul'},{id:'etc-reajuste',nome:'Reajuste ou repactuação',cor:'amarelo'},
+  {id:'etc-notificacao',nome:'Notificação à contratada',cor:'laranja'},{id:'etc-sancao',nome:'Sanção',cor:'vermelho'},{id:'etc-rescisao',nome:'Rescisão',cor:'roxo'}];
+const ET_TIPOS={processos:{cfg:'etiquetas',padrao:ETIQUETAS_PADRAO,mapa:()=>S.proc,nome:'processo'},contratos:{cfg:'etiquetasContratos',padrao:ETIQUETAS_CONTR_PADRAO,mapa:()=>S.contr,nome:'contrato'}};
+const ETIQUETAS=(t='processos')=>{const l=S.config.get(ET_TIPOS[t].cfg)?.lista;return Array.isArray(l)?l:ET_TIPOS[t].padrao};
+const etiquetasDe=(x,t='processos')=>{const m=new Map(ETIQUETAS(t).map(e=>[e.id,e]));return (x.etiquetas||[]).map(id=>m.get(id)).filter(Boolean)};
+const etContar=(id,t='processos')=>[...ET_TIPOS[t].mapa().values()].filter(x=>(x.etiquetas||[]).includes(id)).length;
+// Botões de marcar/desmarcar na ficha (processo ou contrato).
+const etToggleHTML=(x,t)=>{const todas=ETIQUETAS(t),sel=x.etiquetas||[];
+  if(!S.write)return etiquetasDe(x,t).map(e=>etHTML(e)).join('')||'<span class="muted small">Sem etiquetas.</span>';
+  return todas.map(e=>sel.includes(e.id)?etHTML(e,`type="button" data-et="${esc(e.id)}" aria-pressed="true" title="Clique para tirar"`,'button')
+    :`<button type="button" class="et off" data-et="${esc(e.id)}" aria-pressed="false" title="Clique para marcar">${esc(e.nome)}</button>`).join('')
+    ||'<span class="muted small">Nenhuma etiqueta cadastrada. Um administrador cria em Configurações.</span>'};
+async function etAlternar(col,id,etId,t){const x=MAPAS[col].get(id);if(!x)return false;const cur=x.etiquetas||[],on=cur.includes(etId),et=ETIQUETAS(t).find(e=>e.id===etId);
+  return upd(col,id,{etiquetas:on?cur.filter(v=>v!==etId):[...cur,etId]},`Etiquetas: ${on?'−':'+'} ${et?.nome||etId}`,'etiqueta')}
 const etVars=c=>{const v=ET_CORES[c]||ET_CORES.cinza;return `--eb:${v[0]};--ef:${v[1]};--ed:${v[2]}`};
 const etHTML=(e,attrs='',tag='span')=>`<${tag} class="et" style="${etVars(e.cor)}" title="Etiqueta: ${esc(e.nome)}" ${attrs}>${esc(e.nome)}</${tag}>`;
-const etFiltroHTML=()=>`<select id="etF" aria-label="Etiqueta"><option value="">Todas as etiquetas</option><option value="__sem" ${S.etF==='__sem'?'selected':''}>Sem etiqueta</option>${ETIQUETAS().map(e=>`<option value="${esc(e.id)}" ${e.id===S.etF?'selected':''}>${esc(e.nome)} (${[...S.proc.values()].filter(p=>(p.etiquetas||[]).includes(e.id)).length})</option>`).join('')}</select>`;
+const etFiltroHTML=()=>`<select id="etF" aria-label="Etiqueta do processo"><option value="">Todas as etiquetas</option><option value="__sem" ${S.etF==='__sem'?'selected':''}>Sem etiqueta</option>${ETIQUETAS().map(e=>`<option value="${esc(e.id)}" ${e.id===S.etF?'selected':''}>${esc(e.nome)} (${[...S.proc.values()].filter(p=>(p.etiquetas||[]).includes(e.id)).length})</option>`).join('')}</select>`;
 const JANELA=()=>+(S.config.get('parametros')?.janela)||120;
 const faseDe=p=>CMETA[p.fase]?p.fase:COLUNAS[0].id;
 const etapa=f=>(CMETA[f]||CMETA[COLUNAS[0].id])?.etapa||'nao_iniciado';
@@ -699,7 +712,7 @@ async function moverFase(id,fase){const p=S.proc.get(id);if(!p||p.fase===fase)re
 
 const incompleto=c=>contrAtivo(c)&&(!c.empresa||(!c.vigencia&&!c.indeterminado));
 const semContrato=()=>[...S.proc.values()].filter(p=>etapa(faseDe(p))==='execucao'&&!contratosDe(p).length).sort((a,b)=>(a.objeto||'').localeCompare(b.objeto||'','pt-BR'));
-const CF0={estado:'ativos',vig:'',pessoa:'',papel:'',setor:'',inc:false,ord:'vig'};
+const CF0={estado:'ativos',vig:'',pessoa:'',papel:'',setor:'',et:'',inc:false,ord:'vig'};
 const faixaVig=c=>{if(c.indeterminado||!c.vigencia)return'sem';const d=dias(c.vigencia);return d<0?'vencido':d<=30?'30':d<=JANELA()?'janela':'longe'};
 const equipeDe=c=>S.proc.get(c.processo)?.equipe||[];
 function vContratos(){
@@ -710,7 +723,8 @@ function vContratos(){
     .filter(c=>!F.pessoa||equipeDe(c).some(e=>e.nome===F.pessoa&&(!F.papel||e.papel===F.papel)))
     .filter(c=>!F.setor||(S.proc.get(c.processo)?.setor||'')===F.setor)
     .filter(c=>!F.inc||incompleto(c))
-    .filter(c=>!S.q||norm([c.objeto,c.empresa,c.sei,c.situacao,S.proc.get(c.processo)?.objeto,equipeDe(c).map(e=>e.nome).join(' ')].join(' ')).includes(norm(S.q)))
+    .filter(c=>!F.et||(F.et==='__sem'?!etiquetasDe(c,'contratos').length:(c.etiquetas||[]).includes(F.et)))
+    .filter(c=>!S.q||norm([c.objeto,c.empresa,c.sei,c.situacao,S.proc.get(c.processo)?.objeto,equipeDe(c).map(e=>e.nome).join(' '),etiquetasDe(c,'contratos').map(e=>e.nome).join(' ')].join(' ')).includes(norm(S.q)))
     .map(c=>({c,st:contrStatus(c)}))
     .sort((a,b)=>F.ord==='objeto'?(a.c.objeto||'').localeCompare(b.c.objeto||'','pt-BR'):F.ord==='empresa'?(!a.c.empresa)-(!b.c.empresa)||(a.c.empresa||'').localeCompare(b.c.empresa||'','pt-BR')
       :F.ord==='estado'?(b.c.estadoData||'').localeCompare(a.c.estadoData||''):incompleto(b.c)-incompleto(a.c)||a.st[2]-b.st[2]);
@@ -719,7 +733,7 @@ function vContratos(){
   const ativos=JSON.stringify(F)!==JSON.stringify(CF0)||!!S.q;
   const op=(v,n,cur)=>`<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(n)}</option>`;
   const sem=semContrato(),nInc=[...S.contr.values()].filter(incompleto).length;
-  $('#main').innerHTML=`<div class="bar"><input type="search" id="q" placeholder="Buscar objeto, empresa, SEI, processo, gestor ou fiscal" value="${esc(S.q)}" aria-label="Buscar">
+  $('#main').innerHTML=`<div class="bar"><input type="search" id="q" placeholder="Buscar objeto, empresa, SEI, processo, pessoa ou etiqueta" value="${esc(S.q)}" aria-label="Buscar">
     <button class="btn pri" type="button" id="novoContr" ${S.write?'':'disabled'}>+ Novo contrato</button></div>
   <div class="filtros" id="cfiltros">
     <label>Estado atual<select data-f="estado">${[['ativos','Em execução e suspensos'],['Em execução','Em execução'],['Suspenso','Suspensos'],['Finalizado','Finalizados'],['todos','Todos']].map(([k,n])=>op(k,n,F.estado)).join('')}</select></label>
@@ -727,6 +741,7 @@ function vContratos(){
     <label>Gestor ou fiscal<select data-f="pessoa">${op('','Todos',F.pessoa)}${pessoasC.map(n=>op(n,n,F.pessoa)).join('')}</select></label>
     <label>Papel<select data-f="papel" ${F.pessoa?'':'disabled'}>${[['','Gestor ou fiscal'],['Gestor','Só como gestor'],['Fiscal','Só como fiscal']].map(([k,n])=>op(k,n,F.papel)).join('')}</select></label>
     <label>Setor demandante<select data-f="setor">${op('','Todos',F.setor)}${setoresC.map(s=>op(s,s,F.setor)).join('')}</select></label>
+    <label>Etiqueta<select data-f="et">${op('','Todas',F.et)}${op('__sem','Sem etiqueta',F.et)}${ETIQUETAS('contratos').map(e=>op(e.id,`${e.nome} (${etContar(e.id,'contratos')})`,F.et)).join('')}</select></label>
     <label>Ordenar por<select data-f="ord">${[['vig','Vigência mais próxima'],['estado','Data do estado (recentes)'],['objeto','Objeto (A–Z)'],['empresa','Empresa (A–Z)']].map(([k,n])=>op(k,n,F.ord)).join('')}</select></label>
     <label class="chk"><input type="checkbox" data-f="inc" ${F.inc?'checked':''}> Só com dados a completar</label>
     <span class="fcount"><b>${cs.length}</b> de ${todos.length} contratos ${ativos?'<button class="btn sm" type="button" id="limparF">Limpar filtros</button>':''}</span>
@@ -737,7 +752,7 @@ function vContratos(){
     <ul class="semc">${sem.map(p=>`<li><span>${esc(p.objeto)} <span class="sei">${esc(p.sei||'sem SEI')}</span></span><button class="btn sm" type="button" data-criar="${esc(p.id)}" ${S.write?'':'disabled'}>Criar contrato</button></li>`).join('')}</ul></details>`:''}
   <div class="tbl"><table><thead><tr><th>Vigência</th><th>Objeto e processo</th><th>Empresa</th><th>Estado atual</th><th>Data do estado</th><th>Situação</th></tr></thead><tbody>
   ${cs.map(({c,st})=>{const pr=S.proc.get(c.processo);return `<tr class="click" data-id="${esc(c.id)}"><td class="num">${incompleto(c)?'<span class="chip warn">⚠ completar dados</span>':`<span class="chip ${st[1]}">${esc(st[0])}</span>`}<br><span class="sei">${c.indeterminado?'sem data final':br(c.vigencia)}</span></td>
-   <td><b>${esc(c.objeto)}</b><br><span class="sei">${esc(c.sei)}</span>${pr?`<br><a href="#" data-proc="${esc(pr.id)}" class="small">Processo: ${esc(pr.objeto.slice(0,60))}</a>`:''}</td><td>${esc(c.empresa||'—')}</td><td><span class="chip ${({'Em execução':'ok','Suspenso':'warn'})[c.continuidade]||''}">${esc(c.continuidade||'—')}</span></td><td class="sei" style="white-space:nowrap">${br(c.estadoData)}</td>
+   <td><b>${esc(c.objeto)}</b>${etiquetasDe(c,'contratos').length?`<div class="chips" style="margin:4px 0 2px">${etiquetasDe(c,'contratos').map(e=>etHTML(e)).join('')}</div>`:'<br>'}<span class="sei">${esc(c.sei)}</span>${pr?`<br><a href="#" data-proc="${esc(pr.id)}" class="small">Processo: ${esc(pr.objeto.slice(0,60))}</a>`:''}</td><td>${esc(c.empresa||'—')}</td><td><span class="chip ${({'Em execução':'ok','Suspenso':'warn'})[c.continuidade]||''}">${esc(c.continuidade||'—')}</span></td><td class="sei" style="white-space:nowrap">${br(c.estadoData)}</td>
    <td><span class="clamp">${esc(c.situacao)}</span></td></tr>`}).join('')||'<tr><td colspan="6" class="muted">Nenhum contrato com esse filtro.</td></tr>'}</tbody></table></div>
   <p class="muted" style="font-size:12px">Ordenado pela vigência mais próxima. Faixas: até 30 dias em vermelho, até ${JANELA()} dias em laranja. Clique para editar.</p>`;
   const q=$('#q');q.oninput=()=>{S.q=q.value;const p=q.selectionStart;vContratos();const n=$('#q');n.focus();n.setSelectionRange(p,p)};
@@ -999,7 +1014,7 @@ function carregarPainel(){clearTimeout(painelT);painelT=setTimeout(async()=>{
   if(painelReq)return;painelReq=API('GET','/painel');
   try{S.painel=await painelReq;if(S.view==='painel')vPainel();else if(S.view==='indicadores')vIndicadores()}catch{}finally{painelReq=null}},300)}
 const NIVEL_SAUDE=s=>s>=90?['Exemplar','ex']:s>=75?['Bom','bom']:s>=50?['Em evolução','evo']:['Atenção','aten'];
-const TIPO_EV={tarefa_no_prazo:'concluiu uma tarefa no prazo',tarefa_atrasada:'concluiu uma tarefa atrasada',tarefa_concluida:'concluiu uma tarefa',pendencia:'resolveu uma pendência',etiqueta:'mudou as etiquetas de um processo',andamento:'registrou um andamento',
+const TIPO_EV={tarefa_no_prazo:'concluiu uma tarefa no prazo',tarefa_atrasada:'concluiu uma tarefa atrasada',tarefa_concluida:'concluiu uma tarefa',pendencia:'resolveu uma pendência',etiqueta:'mudou etiquetas',andamento:'registrou um andamento',
   fase:'mudou a fase de um processo',contrato:'atualizou um contrato',agenda:'marcou um evento na agenda',novo_processo:'cadastrou um processo',nova_tarefa:'criou uma tarefa',
   nova_meta:'criou uma meta',meta:'atualizou uma meta',nova_parceria:'cadastrou uma parceria',nova_pessoa:'cadastrou uma pessoa na equipe',novo_registro:'cadastrou um registro',configuracao:'alterou as configurações',backup:'baixou o backup completo',contrato_auto:'teve contrato criado automaticamente (processo em execução)',restauracao:'restaurou um item excluído',desfazer:'desfez uma alteração',exclusao:'excluiu um item',relatorio:'enviou o relatório diário',relatorio_erro:'tentou enviar o relatório diário (falhou)',edicao:'atualizou uma ficha',registro:'registrou no histórico',exclusao:'excluiu um item',reabrir:'reabriu uma tarefa'};
 function gauge(v){const r=52,c=2*Math.PI*r,f=Math.max(0,Math.min(100,v))/100;
@@ -1300,14 +1315,55 @@ function abrirParceria(id,novo){
 /* ---------- configurações ---------- */
 const NIVEL_NOME={admin:'Administrador',editor:'Editor',leitor:'Leitor',pendente:'Aguardando aprovação',bloqueado:'Acesso recusado'};
 const FUNCOES=['Servidor(a) da SELIC','Gestor(a) de contrato','Fiscal de contrato','Estagiário(a)','Outro setor'];
-let cfgCols=null,cfgEts=null;
+let cfgCols=null;const cfgEts={processos:null,contratos:null};
+const ET_TXT={processos:{tit:'Etiquetas dos processos',onde:'que a equipe marca na ficha do processo e que aparecem no cartão do fluxo, na Tabela e no filtro'},
+  contratos:{tit:'Etiquetas dos contratos',onde:'que a equipe marca na ficha do contrato e que aparecem só na aba Contratos e no filtro dela'}};
+function etCfgHTML(t){const l=cfgEts[t]||ETIQUETAS(t),ed=!!cfgEts[t],N=ET_TIPOS[t].nome;
+  return `<section class="card" id="cfg-et-${t}"><h2>${ET_TXT[t].tit}</h2>
+    <p class="muted small">Etiquetas ${ET_TXT[t].onde}. Servem só para organizar a tela: não entram nas exportações para Excel nem nos indicadores. Remover uma etiqueta tira ela de todos os ${N}s (dá para desfazer).</p>
+    <div class="tbl"><table class="cfgt" style="min-width:520px"><thead><tr><th>Ordem</th><th>Nome e cor</th><th class="num">${N[0].toUpperCase()+N.slice(1)}s</th><th></th></tr></thead><tbody data-etbody="${t}">${l.map((e,i)=>`<tr>
+      <td style="white-space:nowrap"><button class="btn sm" type="button" data-etup="${i}" ${i?'':'disabled'} aria-label="Subir">↑</button> <button class="btn sm" type="button" data-etdn="${i}" ${i<l.length-1?'':'disabled'} aria-label="Descer">↓</button></td>
+      <td style="min-width:240px"><input data-etnome="${i}" value="${esc(e.nome)}" maxlength="40" aria-label="Nome da etiqueta" style="width:100%"><div style="margin:6px 0" data-etprev="${i}">${etHTML(e)}</div>
+       <div class="et-cores">${Object.keys(ET_CORES).map(c=>`<button type="button" class="et-cor" style="${etVars(c)}" data-etcor="${i}" data-c="${c}" aria-pressed="${c===e.cor}" aria-label="Cor ${c}" title="${c}"></button>`).join('')}</div></td>
+      <td class="num">${e._novo?'—':etContar(e.id,t)}</td>
+      <td><button class="btn sm" type="button" data-etrm="${i}">Remover</button></td></tr>`).join('')||'<tr><td colspan="4" class="muted">Nenhuma etiqueta. Use "+ Nova etiqueta".</td></tr>'}</tbody></table></div>
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center"><button class="btn" type="button" data-etadd="${t}">+ Nova etiqueta</button>
+     <span data-etmsg="${t}" class="muted small" style="margin-right:auto">${ed?'Mudanças não salvas.':''}</span><button class="btn" type="button" data-etreset="${t}" ${ed?'':'disabled'}>Descartar mudanças</button><button class="btn pri" type="button" data-etsave="${t}">Salvar etiquetas</button></div></section>`}
+function etCfgLigar(t){
+  const sec=document.getElementById('cfg-et-'+t);if(!sec)return;const q=x=>sec.querySelector(x),N=ET_TIPOS[t].nome,msg=m=>q(`[data-etmsg]`).textContent=m;
+  const redesenhar=()=>{vConfig();setTimeout(()=>document.getElementById('cfg-et-'+t)?.scrollIntoView({block:'start'}),30)};
+  const ed=()=>cfgEts[t]||(cfgEts[t]=ETIQUETAS(t).map(e=>({...e})));
+  q('[data-etbody]').oninput=e=>{const i=e.target.dataset.etnome;if(i==null)return;const l=ed();l[+i].nome=e.target.value;
+    q(`[data-etprev="${i}"]`).innerHTML=etHTML({...l[+i],nome:l[+i].nome||'(sem nome)'});msg('Mudanças não salvas.');q('[data-etreset]').disabled=false};
+  q('[data-etbody]').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+    if(d.etup){const l=ed(),i=+d.etup;[l[i-1],l[i]]=[l[i],l[i-1]]}
+    else if(d.etdn){const l=ed(),i=+d.etdn;[l[i+1],l[i]]=[l[i],l[i+1]]}
+    else if(d.etcor){ed()[+d.etcor].cor=d.c}
+    else if(d.etrm){const l=ed(),x=l[+d.etrm],n=etContar(x.id,t);
+      if(n&&!await confirmar({titulo:`Remover a etiqueta "${x.nome}"?`,texto:`Ela está em ${n} ${N}(s) e sai de todos quando você salvar. Dá para desfazer logo depois.`,botao:'Sim, remover'}))return;
+      l.splice(+d.etrm,1)}
+    else return;
+    redesenhar()};
+  q('[data-etadd]').onclick=()=>{ed().push({id:(t==='contratos'?'etc-':'et-')+Math.random().toString(36).slice(2,9),nome:'',cor:'cinza',_novo:true});redesenhar();
+    setTimeout(()=>{const ins=document.querySelectorAll(`#cfg-et-${t} [data-etnome]`);ins[ins.length-1]?.focus()},60)};
+  q('[data-etreset]').onclick=()=>{cfgEts[t]=null;redesenhar()};
+  q('[data-etsave]').onclick=async()=>{const l=(cfgEts[t]||ETIQUETAS(t)).map(e=>({id:e.id,nome:String(e.nome||'').trim().slice(0,40),cor:ET_CORES[e.cor]?e.cor:'cinza'}));
+    if(l.some(e=>!e.nome))return msg('Dê um nome a todas as etiquetas (ou remova as vazias).');
+    if(new Set(l.map(e=>norm(e.nome))).size<l.length)return msg('Há duas etiquetas com o mesmo nome.');
+    const ant=ETIQUETAS(t).map(e=>({...e})),fora=ant.filter(e=>!l.some(x=>x.id===e.id)),cfg=ET_TIPOS[t].cfg;
+    try{await API('PUT','/docs/config/'+cfg,{data:{lista:l},texto:`${ET_TXT[t].tit} alteradas`+(fora.length?': removida(s) '+fora.map(e=>e.nome).join(', '):'')});
+      await sync();cfgEts[t]=null;redesenhar();
+      toast(fora.length?`Etiquetas salvas · ${fora.map(e=>'"'+e.nome+'"').join(', ')} saiu dos ${N}s`:'Etiquetas salvas',async()=>{
+        await API('PUT','/docs/config/'+cfg,{data:{lista:ant},texto:'Alteração de etiquetas desfeita'});await sync();if(S.view==='config')vConfig()})}
+    catch(er){msg('Não foi possível salvar ('+(er.message||er.code)+').')}};
+}
 async function vConfig(){
   if(S.nivel!=='admin'){$('#main').innerHTML='<div class="empty">Só administradores acessam as configurações.</div>';return}
   if(!cfgCols)cfgCols=COLUNAS.map(c=>({...c}));
   const cont=id=>[...S.proc.values()].filter(p=>faseDe(p)===id).length;
   const pes=[...S.pessoas.values()].sort((a,b)=>(a.nome||'').localeCompare(b.nome||'','pt-BR'));
   $('#main').innerHTML=`<div class="cfg">
-   <nav class="cfg-nav" aria-label="Seções"><a href="#cfg-colunas">Colunas do fluxo</a><a href="#cfg-usuarios">Usuários e acesso</a><a href="#cfg-equipe">Equipe</a><a href="#cfg-setores">Setores demandantes</a><a href="#cfg-etiquetas">Etiquetas</a><a href="#cfg-param">Parâmetros</a><a href="#cfg-hist">Histórico de atividades</a></nav>
+   <nav class="cfg-nav" aria-label="Seções"><a href="#cfg-colunas">Colunas do fluxo</a><a href="#cfg-usuarios">Usuários e acesso</a><a href="#cfg-equipe">Equipe</a><a href="#cfg-setores">Setores demandantes</a><a href="#cfg-et-processos">Etiquetas de processos</a><a href="#cfg-et-contratos">Etiquetas de contratos</a><a href="#cfg-param">Parâmetros</a><a href="#cfg-hist">Histórico de atividades</a></nav>
    <section class="card" id="cfg-colunas"><h2>Colunas do fluxo de processos</h2>
     <p class="muted small">Renomeie, reordene, crie ou remova colunas. A <b>etapa</b> diz ao sistema o que a coluna significa, e é ela que alimenta o Painel do PCA e os indicadores. Marque <b>exige gestor e fiscal</b> nas colunas em que o processo já precisa de designação.</p>
     <div class="tbl"><table class="cfgt"><thead><tr><th>Ordem</th><th>Nome da coluna</th><th>Etapa</th><th>Exige gestor e fiscal</th><th>Processos</th><th></th></tr></thead><tbody id="colsBody">
@@ -1346,16 +1402,8 @@ async function vConfig(){
      <label>Novo setor<input id="ns-nome" maxlength="60" placeholder="Ex.: COMUNICAÇÃO"></label><button class="btn pri">Adicionar setor</button>
      <span id="setmsg" class="muted small full"></span></form></section>
 
-   <section class="card" id="cfg-etiquetas"><h2>Etiquetas dos processos</h2>
-    <p class="muted small">Etiquetas que a equipe marca na ficha do processo e que aparecem no cartão do fluxo e no filtro. Servem só para organizar a tela: não entram nas exportações para Excel nem nos indicadores. Remover uma etiqueta tira ela de todos os processos (dá para desfazer).</p>
-    <div class="tbl"><table class="cfgt" style="min-width:520px"><thead><tr><th>Ordem</th><th>Nome e cor</th><th class="num">Processos</th><th></th></tr></thead><tbody id="etBody">${(cfgEts||ETIQUETAS()).map((e,i,l)=>`<tr>
-      <td style="white-space:nowrap"><button class="btn sm" type="button" data-etup="${i}" ${i?'':'disabled'} aria-label="Subir">↑</button> <button class="btn sm" type="button" data-etdn="${i}" ${i<l.length-1?'':'disabled'} aria-label="Descer">↓</button></td>
-      <td style="min-width:240px"><input data-etnome="${i}" value="${esc(e.nome)}" maxlength="40" aria-label="Nome da etiqueta" style="width:100%"><div style="margin:6px 0" data-etprev="${i}">${etHTML(e)}</div>
-       <div class="et-cores">${Object.keys(ET_CORES).map(c=>`<button type="button" class="et-cor" style="${etVars(c)}" data-etcor="${i}" data-c="${c}" aria-pressed="${c===e.cor}" aria-label="Cor ${c}" title="${c}"></button>`).join('')}</div></td>
-      <td class="num">${e._novo?'—':[...S.proc.values()].filter(p=>(p.etiquetas||[]).includes(e.id)).length}</td>
-      <td><button class="btn sm" type="button" data-etrm="${i}">Remover</button></td></tr>`).join('')||'<tr><td colspan="4" class="muted">Nenhuma etiqueta. Use "+ Nova etiqueta".</td></tr>'}</tbody></table></div>
-    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center"><button class="btn" type="button" id="addEt">+ Nova etiqueta</button>
-     <span id="etmsg" class="muted small" style="margin-right:auto">${cfgEts?'Mudanças não salvas.':''}</span><button class="btn" type="button" id="resetEt" ${cfgEts?'':'disabled'}>Descartar mudanças</button><button class="btn pri" type="button" id="saveEt">Salvar etiquetas</button></div></section>
+${etCfgHTML('processos')}
+${etCfgHTML('contratos')}
 
    <section class="card" id="cfg-param"><h2>Parâmetros</h2>
     <form class="form" id="fparam" style="max-width:520px"><label class="full">Janela de renovação de contratos (dias antes do fim da vigência)
@@ -1437,31 +1485,7 @@ async function vConfig(){
     if(SETORES().some(x=>norm(x)===norm(s)))return $('#setmsg').textContent='Esse setor já está na lista.';
     salvarSetores([...SETORES(),s].sort((a,b)=>a.localeCompare(b,'pt-BR')),`Setor "${s}" adicionado`)};
   // etiquetas
-  const etRedesenhar=()=>{vConfig();setTimeout(()=>document.getElementById('cfg-etiquetas')?.scrollIntoView({block:'start'}),30)};
-  const etEd=()=>cfgEts||(cfgEts=ETIQUETAS().map(e=>({...e})));
-  $('#etBody').oninput=e=>{const i=e.target.dataset.etnome;if(i==null)return;const l=etEd();l[+i].nome=e.target.value;
-    $(`[data-etprev="${i}"]`).innerHTML=etHTML({...l[+i],nome:l[+i].nome||'(sem nome)'});$('#etmsg').textContent='Mudanças não salvas.';$('#resetEt').disabled=false};
-  $('#etBody').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
-    if(d.etup){const l=etEd(),i=+d.etup;[l[i-1],l[i]]=[l[i],l[i-1]]}
-    else if(d.etdn){const l=etEd(),i=+d.etdn;[l[i+1],l[i]]=[l[i],l[i+1]]}
-    else if(d.etcor){etEd()[+d.etcor].cor=d.c}
-    else if(d.etrm){const l=etEd(),x=l[+d.etrm],n=[...S.proc.values()].filter(p=>(p.etiquetas||[]).includes(x.id)).length;
-      if(n&&!await confirmar({titulo:`Remover a etiqueta "${x.nome}"?`,texto:`Ela está em ${n} processo(s) e sai de todos eles quando você salvar. Dá para desfazer logo depois.`,botao:'Sim, remover'}))return;
-      l.splice(+d.etrm,1)}
-    else return;
-    etRedesenhar()};
-  $('#addEt').onclick=()=>{etEd().push({id:'et-'+Math.random().toString(36).slice(2,9),nome:'',cor:'cinza',_novo:true});etRedesenhar();
-    setTimeout(()=>{const ins=document.querySelectorAll('[data-etnome]');ins[ins.length-1]?.focus()},60)};
-  $('#resetEt').onclick=()=>{cfgEts=null;etRedesenhar()};
-  $('#saveEt').onclick=async()=>{const l=(cfgEts||ETIQUETAS()).map(e=>({id:e.id,nome:String(e.nome||'').trim().slice(0,40),cor:ET_CORES[e.cor]?e.cor:'cinza'}));
-    if(l.some(e=>!e.nome))return $('#etmsg').textContent='Dê um nome a todas as etiquetas (ou remova as vazias).';
-    if(new Set(l.map(e=>norm(e.nome))).size<l.length)return $('#etmsg').textContent='Há duas etiquetas com o mesmo nome.';
-    const ant=ETIQUETAS().map(e=>({...e})),fora=ant.filter(e=>!l.some(x=>x.id===e.id));
-    try{await API('PUT','/docs/config/etiquetas',{data:{lista:l},texto:'Etiquetas alteradas'+(fora.length?': removida(s) '+fora.map(e=>e.nome).join(', '):'')});
-      await sync();cfgEts=null;etRedesenhar();
-      toast(fora.length?`Etiquetas salvas · ${fora.map(e=>'"'+e.nome+'"').join(', ')} saiu dos processos`:'Etiquetas salvas',async()=>{
-        await API('PUT','/docs/config/etiquetas',{data:{lista:ant},texto:'Alteração de etiquetas desfeita'});await sync();if(S.view==='config')vConfig()})}
-    catch(er){$('#etmsg').textContent='Não foi possível salvar ('+(er.message||er.code)+').'}};
+  etCfgLigar('processos');etCfgLigar('contratos');
   // histórico de atividades
   S.hist=S.hist||{f:{},itens:[],mais:false};
   const NOME_COL={processos:'Processo',contratos:'Contrato',tarefas:'Tarefa',agenda:'Evento',parcerias:'Parceria',pessoas:'Equipe',config:'Configuração',sistema:'Sistema',metas:'Meta'};
@@ -1541,7 +1565,8 @@ const AJUDA=[
   <li><b>Completar dados:</b> clique no contrato e preencha a empresa e a vigência (data final). Se não houver data final, marque "Prazo indeterminado".</li>
   <li><b>Estado atual:</b> Em execução, Suspenso ou Finalizado. Ao mudar o estado, a "Data do estado" é preenchida com a data de hoje. Finalizados e suspensos não geram alerta de vencimento.</li>
   <li><b>Novo contrato:</b> botão "+ Novo contrato" (escolha o processo) ou "+ Cadastrar contrato" na ficha do processo.</li>
-  <li><b>Filtros:</b> estado, vigência, gestor ou fiscal, papel, setor demandante, só com dados a completar e ordenação. Use "Limpar filtros" para voltar a ver tudo.</li>
+  <li><b>Etiquetas:</b> na ficha do contrato, clique numa etiqueta (ex.: Renovação, Aditivo, Sanção, Rescisão) para marcar ou desmarcar. Elas aparecem na lista e no filtro "Etiqueta". São diferentes das etiquetas dos processos e não entram no Excel nem nos indicadores.</li>
+  <li><b>Filtros:</b> estado, vigência, gestor ou fiscal, papel, setor demandante, etiqueta, só com dados a completar e ordenação. Use "Limpar filtros" para voltar a ver tudo.</li>
   <li><b>Processos em execução sem contrato:</b> o aviso amarelo no topo lista esses processos. Crie o contrato só para os que têm contrato formal.</li></ul>`},
  {id:'linha',t:'Linha do tempo',aba:'linha',h:`<p>Mostra quanto falta para acabar cada contrato em execução. A barra azul é a vigência restante. O trecho laranja são os últimos ${'${JANELA()}'} dias, quando a renovação ou a nova contratação já deveria estar em andamento.</p>
   <p>Use os botões "Próximos 12 meses", "24 meses" e "Até o último contrato" para mudar o período. Clique em uma linha para abrir o contrato.</p>`},
@@ -1570,7 +1595,7 @@ const AJUDA=[
   <li><b>Usuários e acesso:</b> aprovar quem pediu acesso e mudar o nível de cada pessoa.</li>
   <li><b>Equipe:</b> nomes sugeridos nos campos de responsável, gestor e fiscal.</li>
   <li><b>Setores demandantes:</b> adicionar e remover setores.</li>
-  <li><b>Etiquetas:</b> criar, renomear, mudar a cor, reordenar e remover as etiquetas dos processos.</li>
+  <li><b>Etiquetas:</b> duas listas separadas, uma para processos e outra para contratos. Criar, renomear, mudar a cor, reordenar e remover.</li>
   <li><b>Parâmetros:</b> janela de renovação de contratos (padrão: 120 dias).</li></ul>`},
  {id:'faq',t:'Perguntas frequentes',h:`<dl class="faq">
   <dt>Errei uma alteração. Como volto?</dt><dd>Clique em "Desfazer" no aviso que aparece embaixo. Se o aviso já sumiu, corrija na ficha; o histórico mostra o que era antes.</dd>
@@ -1693,16 +1718,10 @@ function renderFichaDyn(){
   const p=S.proc.get(F.id);if(!p){fechar();return}
   const cs=[...S.contr.values()].filter(c=>c.processo===p.id);
   const ts=[...S.tar.values()].filter(t=>t.processo===p.id);
-  const etsP=p.etiquetas||[],todas=ETIQUETAS();
   $('#fdyn-top').innerHTML=`<div class="chips"><span class="chip acc">${esc(FNOME[faseDe(p)]||p.fase)}</span>${p.setor?`<span class="chip">${esc(p.setor)}</span>`:''}</div>
-   <section><h4>Etiquetas</h4><div class="chips" id="fEts">${S.write
-     ?todas.map(e=>etsP.includes(e.id)?etHTML(e,`type="button" data-et="${esc(e.id)}" aria-pressed="true" title="Clique para tirar"`,'button')
-       :`<button type="button" class="et off" data-et="${esc(e.id)}" aria-pressed="false" title="Clique para marcar">${esc(e.nome)}</button>`).join('')||'<span class="muted small">Nenhuma etiqueta cadastrada. Um administrador cria em Configurações → Etiquetas.</span>'
-     :etiquetasDe(p).map(e=>etHTML(e)).join('')||'<span class="muted small">Sem etiquetas.</span>'}</div>
-    ${S.write&&todas.length?'<p class="muted small" style="margin:8px 0 0">Clique para marcar ou desmarcar. A mudança é salva na hora e fica no histórico.</p>':''}</section>`;
-  $('#fEts').onclick=e=>{const b=e.target.closest('[data-et]');if(!b||!S.write)return;const id=b.dataset.et,et=todas.find(x=>x.id===id),cur=S.proc.get(p.id)?.etiquetas||[],on=cur.includes(id);
-    const nova=on?cur.filter(x=>x!==id):[...cur,id];
-    b.disabled=true;upd('processos',p.id,{etiquetas:nova},`Etiquetas: ${on?'−':'+'} ${et?.nome||id}`,'etiqueta')};
+   <section><h4>Etiquetas</h4><div class="chips" id="fEts">${etToggleHTML(p,'processos')}</div>
+    ${S.write&&ETIQUETAS().length?'<p class="muted small" style="margin:8px 0 0">Clique para marcar ou desmarcar. A mudança é salva na hora e fica no histórico.</p>':''}</section>`;
+  $('#fEts').onclick=e=>{const b=e.target.closest('[data-et]');if(!b||!S.write)return;b.disabled=true;etAlternar('processos',p.id,b.dataset.et,'processos')};
   $('#fdyn').innerHTML=`
    ${(p.alertas||[]).length?`<section><h4>Pendências a conferir</h4><ul class="list">${p.alertas.map((a,i)=>`<li><span>⚠ ${esc(a)}</span><button class="btn sm" type="button" data-res="${i}" ${S.write?'':'disabled'}>Resolvido</button></li>`).join('')}</ul></section>`:''}
    <section><h4>Contratos</h4>${S.write?`<button class="btn sm" type="button" id="cNovo" style="float:right;margin-top:-30px">+ Cadastrar contrato</button>`:''}${cs.length?`<ul class="list">${cs.map(c=>{const st=contrStatus(c);return `<li data-contr="${esc(c.id)}" style="cursor:pointer"><span><b>${esc(c.empresa||'Empresa a definir')}</b><br><span class="muted">${esc(c.objeto)} · vigência ${br(c.vigencia)}</span></span><span class="chip ${incompleto(c)?'warn':st[1]}">${incompleto(c)?'completar dados':esc(st[0])}</span></li>`}).join('')}</ul>`:'<span class="muted">Nenhum contrato vinculado.</span>'}</section>
@@ -1739,8 +1758,12 @@ function abrirContrato(id,novo){
     <label>Data do estado<input type="date" id="c-estadoData" value="${esc(c.estadoData||'')}"></label>
     <label class="full">Situação e próximos passos<textarea id="c-situacao">${esc(c.situacao)}</textarea></label>
     <div class="full" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${id&&S.write?'<button class="btn perigo" type="button" id="delContr">Excluir contrato</button>':''}<span id="cmsg" class="muted" style="margin-right:auto"></span>
-     ${p?`<button class="btn" type="button" id="verP">Abrir processo</button>`:''}<button class="btn pri" ${S.write?'':'disabled'}>${id?'Salvar':'Cadastrar contrato'}</button></div></form></section>`);
+     ${p?`<button class="btn" type="button" id="verP">Abrir processo</button>`:''}<button class="btn pri" ${S.write?'':'disabled'}>${id?'Salvar':'Cadastrar contrato'}</button></div></form></section>
+   ${id?`<section><h4>Etiquetas do contrato</h4><div class="chips" id="cEts">${etToggleHTML(c,'contratos')}</div>
+    ${S.write&&ETIQUETAS('contratos').length?'<p class="muted small" style="margin:8px 0 0">Clique para marcar ou desmarcar (ex.: Renovação, Sanção). A mudança é salva na hora e fica no histórico de atividades.</p>':''}</section>`:''}`);
   if(p)$('#verP').onclick=()=>abrirFicha(p.id);
+  if($('#cEts'))$('#cEts').onclick=async e=>{const b=e.target.closest('[data-et]');if(!b||!S.write)return;b.disabled=true;
+    await etAlternar('contratos',id,b.dataset.et,'contratos');const x=S.contr.get(id);if(x&&S.ficha?.id===id&&$('#cEts'))$('#cEts').innerHTML=etToggleHTML(x,'contratos')};
   const seiContrOk=ligarSEI($('#c-sei'));
   $('#c-indeterminado').onchange=e=>{$('#c-vigencia').disabled=e.target.checked;if(e.target.checked)$('#c-vigencia').value=''};
   $('#c-continuidade').onchange=()=>{$('#c-estadoData').value=isoOf(hoje())};
@@ -1792,7 +1815,7 @@ $('#xlsTudo').onclick=()=>exportar(true);
 /* ---------- busca geral ---------- */
 const FONTES_BUSCA=[
  ['Processos',()=>S.proc,x=>[x.objeto,x.sei,x.setor,x.obs,x.tipo,x.responsavel,(x.equipe||[]).map(e=>e.nome).join(' '),etiquetasDe(x).map(e=>e.nome).join(' ')],x=>x.objeto,x=>[x.sei||'sem SEI',FNOME[faseDe(x)]].join(' · '),x=>abrirFicha(x.id)],
- ['Contratos',()=>S.contr,x=>[x.objeto,x.empresa,x.sei,x.situacao],x=>x.objeto,x=>[x.empresa||'empresa a definir',x.continuidade,x.indeterminado?'prazo indeterminado':x.vigencia?'até '+br(x.vigencia):''].filter(Boolean).join(' · '),x=>abrirContrato(x.id)],
+ ['Contratos',()=>S.contr,x=>[x.objeto,x.empresa,x.sei,x.situacao,etiquetasDe(x,'contratos').map(e=>e.nome).join(' ')],x=>x.objeto,x=>[x.empresa||'empresa a definir',x.continuidade,x.indeterminado?'prazo indeterminado':x.vigencia?'até '+br(x.vigencia):''].filter(Boolean).join(' · '),x=>abrirContrato(x.id)],
  ['Tarefas',()=>S.tar,x=>[x.titulo,x.acao,x.notas,x.responsavel,x.sei],x=>x.titulo,x=>[x.responsavel||'sem responsável',x.prazo?'prazo '+br(x.prazo):'',x.status==='andamento'?'':'concluída'].filter(Boolean).join(' · '),x=>abrirTarefa(x.id)],
  ['Parcerias',()=>S.parcerias,x=>[x.nome,x.cnpj,x.objeto,x.sei,x.contato],x=>x.nome,x=>[x.tipo,x.situacao].filter(Boolean).join(' · '),x=>abrirParceria(x.id)],
  ['Agenda',()=>S.agenda,x=>[x.titulo,x.notas,x.tipo],x=>x.titulo,x=>[br(x.data),x.hora,x.tipo].filter(Boolean).join(' · '),x=>abrirEvento(x.id)]];

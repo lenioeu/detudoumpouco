@@ -12,7 +12,7 @@ Endereço: `https://selic-15.leniogoularte.workers.dev` (protegido por login).
 | Indicadores | Indicadores do setor com faixas e variação e gráficos por coluna, urgência, responsável e vigência |
 | Fluxo de processos | Kanban com colunas configuráveis, arrastar para mudar de coluna, urgência por cor (baixa verde, média amarela, urgente vermelha), etiquetas e ficha completa |
 | Tabela | Todos os processos em linhas, com filtros, ordenação e exportação dos processos filtrados |
-| Contratos | Contratos com filtros por estado, vigência, gestor ou fiscal, setor e dados a completar, e ordenação. Todo contrato pertence a um processo; o contrato aparece sozinho quando o processo entra em execução, para completar empresa e vigência |
+| Contratos | Contratos com etiquetas próprias e filtros por estado, vigência, gestor ou fiscal, setor, etiqueta e dados a completar, e ordenação. Todo contrato pertence a um processo; o contrato aparece sozinho quando o processo entra em execução, para completar empresa e vigência |
 | Linha do tempo | Vigência restante de cada contrato assinado e a janela de 120 dias para renovar |
 | Calendário | Prazos de tarefas, fins de vigência, início das janelas de renovação e agenda do setor |
 | Tarefas da equipe | Tarefas por responsável, com histórico de mudanças de prazo |
@@ -113,6 +113,7 @@ Identidade visual conforme o manual de marca do Sistema COFFITO/CREFITOs: verdes
 - Responsável pelo processo (só Equipe com função Servidor(a) da SELIC, Gestor(a) ou Fiscal): campo na ficha, selo no cartão, filtro no fluxo, coluna na tabela e no Excel, e gráfico "Carga de trabalho por responsável" em Indicadores.
 - Descartados pelo usuário: "Minha mesa" e "Próximo passo". No lugar do próximo passo entraram as **etiquetas** configuráveis.
 - **Etiquetas dos processos:** o administrador cria, renomeia, escolhe a cor (8 opções), reordena e remove em Configurações → Etiquetas (`config/etiquetas`). O Editor marca e desmarca na ficha, com um clique; cada mudança vai para o histórico do processo. Aparecem no cartão do fluxo (até 3, depois "+N"), na Tabela, no filtro "Todas as etiquetas" do fluxo e da Tabela e na busca. **Não entram nas exportações para Excel nem nos Indicadores**, por decisão do usuário. Iniciais: Aguardando setor demandante, Aguardando jurídico, Pesquisa de preços, Impugnação ou recurso e Prioridade da presidência. Remover uma etiqueta não apaga o vínculo gravado no processo, só deixa de exibi-lo, e por isso o Desfazer restaura tudo.
+- **Etiquetas dos contratos:** lista separada da dos processos, em Configurações → Etiquetas de contratos (`config/etiquetasContratos`), com o mesmo funcionamento. São marcadas na ficha do contrato e aparecem só na aba Contratos (lista, filtro "Etiqueta" e busca) e na busca geral. Também ficam fora do Excel e dos Indicadores. Iniciais: Renovação, Aditivo, Reajuste ou repactuação, Notificação à contratada, Sanção e Rescisão. Como contrato não tem histórico próprio, a mudança fica no Histórico de atividades.
 
 ### Regras e decisões já tomadas
 - Todo contrato pertence a um processo, o que o servidor confere. O contrato nasce sozinho quando o processo entra numa coluna de etapa "Em execução".
