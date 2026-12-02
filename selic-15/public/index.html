@@ -340,6 +340,7 @@ input.invalido{border-color:var(--crit)!important;background:var(--crit-soft)!im
 .bg-item{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:1px solid transparent;background:none;border-radius:8px;padding:8px 10px;cursor:pointer;font:inherit;color:inherit}
 .bg-item:hover,.bg-item:focus-visible{background:var(--accent-soft);border-color:var(--brand-light)}.bg-item small{color:var(--muted)}.bg-dica{margin:8px 4px 0}
 @media (max-width:640px){.busca-btn kbd,.busca-btn{font-size:0}.busca-btn span{font-size:18px}}
+.resp{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}.resp i{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--s-and);color:#fff;font-style:normal;font-size:10px;font-weight:700}
 /* ---- contratos ---- */
 .filtros{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:-4px 0 12px}
 .filtros label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);min-width:0}
@@ -613,6 +614,7 @@ function filtroProc(p){
   if(S.setor&&p.setor!==S.setor)return false;
   if(S.pend&&!(p.alertas||[]).length)return false;
   if(S.urg&&(S.urg==='nd'?p.urgencia:p.urgencia!==S.urg))return false;
+  if(S.respF&&(S.respF==='__sem'?p.responsavel:S.respF==='__meus'?norm(p.responsavel)!==norm(S.meuNome)||!S.meuNome:p.responsavel!==S.respF))return false;
   if(S.q){const q=norm(S.q);if(!norm([p.objeto,p.sei,p.setor,p.obs,(p.equipe||[]).map(e=>e.nome).join(' ')].join(' ')).includes(q))return false}
   return true;
 }
@@ -631,6 +633,7 @@ function cardHTML(p){
     ${nt?`<span class="chip ok">${nt} tarefa${nt>1?'s':''}</span>`:''}
     ${al?`<span class="chip warn">⚠ ${al} pendência${al>1?'s':''}</span>`:''}
    </span>
+   ${p.responsavel?`<span class="resp" title="Responsável: ${esc(p.responsavel)}"><i>${esc(iniciais(p.responsavel))}</i>${esc(p.responsavel.split(' ')[0])}</span>`:''}
    ${g||f?`<span class="sei" style="font-family:var(--sans)">${g?'G: '+esc(g.nome.split(' ')[0]):''}${g&&f?' · ':''}${f?'F: '+esc(f.nome.split(' ')[0]):''}</span>`:''}
   </button>`;
 }
@@ -642,6 +645,7 @@ function vQuadro(){
    <input type="search" id="q" placeholder="Buscar objeto, SEI, pessoa ou observação" value="${esc(S.q)}" aria-label="Buscar">
    <select id="setor" aria-label="Setor demandante"><option value="">Todos os setores</option>${setores.map(s=>`<option ${s===S.setor?'selected':''}>${esc(s)}</option>`).join('')}</select>
    <select id="urg" aria-label="Urgência"><option value="">Todas as urgências</option>${Object.entries(URG).map(([k,n])=>`<option value="${k}" ${k===S.urg?'selected':''}>${n}</option>`).join('')}<option value="nd" ${S.urg==='nd'?'selected':''}>Sem urgência definida</option></select>
+   <select id="respF" aria-label="Responsável"><option value="">Todos os responsáveis</option><option value="__meus" ${S.respF==='__meus'?'selected':''}>Só os meus</option><option value="__sem" ${S.respF==='__sem'?'selected':''}>Sem responsável</option>${[...new Set([...S.proc.values()].map(p=>p.responsavel).filter(Boolean))].sort().map(n=>`<option value="${esc(n)}" ${n===S.respF?'selected':''}>${esc(n)}</option>`).join('')}</select>
    <label><input type="checkbox" id="pend" ${S.pend?'checked':''}> Só com pendência</label>
    <span class="urg-leg small muted"><i class="u-baixa"></i>Baixa <i class="u-media"></i>Média <i class="u-urgente"></i>Urgente</span>
   </div>
@@ -654,6 +658,7 @@ function vQuadro(){
   const q=$('#q');q.oninput=()=>{S.q=q.value;const pos=q.selectionStart;vQuadro();const n=$('#q');n.focus();n.setSelectionRange(pos,pos)};
   $('#setor').onchange=e=>{S.setor=e.target.value;vQuadro()};
   $('#urg').onchange=e=>{S.urg=e.target.value;vQuadro()};
+  $('#respF').onchange=e=>{S.respF=e.target.value;vQuadro()};
   $('#pend').onchange=e=>{S.pend=e.target.checked;vQuadro()};
   const b=$('#board');
   b.onclick=e=>{const o=e.target.closest('[data-open]'),c=e.target.closest('[data-close]'),card=e.target.closest('.card');
@@ -775,7 +780,7 @@ function vEquipe(){
 const contratosDe=p=>[...S.contr.values()].filter(c=>c.processo===p.id);
 const nomesPapel=(p,papel)=>(p.equipe||[]).filter(e=>e.papel===papel&&e.nome).map(e=>e.nome).join(', ');
 const COLS=[
- ['objeto','Objeto',p=>p.objeto||''],['sei','SEI',p=>p.sei||''],['fase','Fase',p=>FNOME[faseDe(p)]||''],['urgencia','Urgência',p=>URG[p.urgencia]||''],
+ ['objeto','Objeto',p=>p.objeto||''],['sei','SEI',p=>p.sei||''],['fase','Fase',p=>FNOME[faseDe(p)]||''],['urgencia','Urgência',p=>URG[p.urgencia]||''],['responsavel','Responsável',p=>p.responsavel||''],
  ['setor','Setor',p=>p.setor||''],['pca','PCA',p=>p.pca===true?'Sim':p.pca===false?'Não':''],['tipo','Tipo',p=>p.tipo||''],
  ['gestor','Gestor',p=>nomesPapel(p,'Gestor')],['fiscal','Fiscal',p=>nomesPapel(p,'Fiscal')],
  ['contrato','Contrato e vigência',p=>contratosDe(p).map(c=>(c.empresa||'a definir')+(c.vigencia?' até '+br(c.vigencia):'')).join('; ')],
@@ -828,7 +833,7 @@ async function exportar(tudo){
         if(i===1)c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF0D6B70'}};if(c.value instanceof Date)c.numFmt='dd/mm/yyyy'}));
       if(linhas.length)ws.autoFilter={from:{row:1,column:1},to:{row:1,column:cols.length}};return ws};
     const rows=tudo?[...S.proc.values()].sort((a,b)=>(a.objeto||'').localeCompare(b.objeto||'','pt-BR')):linhasTabela();
-    aba('Processos',[['Objeto',48],['SEI',24],['Fase',24],['Urgência',10],['Setor',13],['PCA',7],['Tipo',18],['Gestor',26],['Fiscal',26],['Contrato e vigência',34],['Tarefas abertas',10],['Pendências',44],['COFFITO',9],['Observações',60]],
+    aba('Processos',[['Objeto',48],['SEI',24],['Fase',24],['Urgência',10],['Responsável',20],['Setor',13],['PCA',7],['Tipo',18],['Gestor',26],['Fiscal',26],['Contrato e vigência',34],['Tarefas abertas',10],['Pendências',44],['COFFITO',9],['Observações',60]],
       rows.map(p=>[...COLS.map(([k,,g])=>k==='pend'?(p.alertas||[]).join('\n'):g(p)),p.obs||'']));
     aba('Contratos',[['Objeto',42],['Processo',40],['Empresa',36],['SEI',24],['Vigência até',16],['Dias restantes',11],['Estado atual',14],['Data do estado',14],['Situação',60]],
       [...S.contr.values()].sort((a,b)=>(a.vigencia||'9').localeCompare(b.vigencia||'9')).map(c=>[c.objeto,S.proc.get(c.processo)?.objeto||'',c.empresa,c.sei,c.indeterminado?'Prazo indeterminado':D(c.vigencia),c.vigencia&&!c.indeterminado?dias(c.vigencia):null,c.continuidade,D(c.estadoData),c.situacao]));
@@ -1214,6 +1219,8 @@ function vIndicadores(){
     <p class="muted small" style="margin:10px 0 0">Faixas: Atenção (abaixo de 50) · Em evolução (50 a 74) · Bom (75 a 89) · Exemplar (90 ou mais).</p></section>
    <section class="card half"><h2>Processos por coluna do fluxo</h2>${barrasH(porCol,{clique:'col'})}</section>
    <section class="card half"><h2>Processos em andamento por urgência</h2>${barrasH(porUrg)}</section>
+   <section class="card half"><h2>Carga de trabalho por responsável</h2><p class="muted small" style="margin:-6px 0 4px">Processos em andamento (fora de Concluído e Encerrado) sob cada responsável da SELIC.</p>
+    ${barrasH([...new Set(ativos.map(p=>p.responsavel||''))].map(n=>({rotulo:n||'Sem responsável',partes:[{v:ativos.filter(p=>(p.responsavel||'')===n&&p.urgencia==='urgente').length,cor:'var(--u-urgente)',nome:'urgentes'},{v:ativos.filter(p=>(p.responsavel||'')===n&&p.urgencia!=='urgente').length,cor:n?'var(--s-and)':'var(--line)',nome:'demais'}]})).sort((a,b)=>(a.rotulo==='Sem responsável')-(b.rotulo==='Sem responsável')||b.partes[0].v+b.partes[1].v-a.partes[0].v-a.partes[1].v),{legenda:[['Urgentes','var(--u-urgente)'],['Demais','var(--s-and)']]})}</section>
    <section class="card half"><h2>Tarefas abertas por responsável</h2>${barrasH(porResp,{legenda:[['No prazo','var(--s-ok)'],['Atrasadas','var(--crit)']],vazio:'Nenhuma tarefa aberta.'})}</section>
    <section class="card half"><h2>Contratos por situação da vigência</h2>${barrasH(porVig)}</section>
   </div>`;
@@ -1540,7 +1547,10 @@ function shell(html){const f=$('#ficha');f.hidden=false;f.innerHTML=`<div class=
 function fechar(){S.ficha=null;$('#ficha').hidden=true;$('#ficha').innerHTML='';document.onkeydown=null}
 const opt=(v,cur)=>`<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(FNOME[v]||v)}</option>`;
 
-const NOVO_PROC=()=>({sei:'',seiExtras:[],objeto:'',setor:'',pca:null,tipo:'',fase:COLUNAS[0].id,urgencia:'',obs:'',demanda:'',coffito:false,fontes:[],equipe:[],alertas:[]});
+const FUNCOES_RESP=['Servidor(a) da SELIC','Gestor(a) de contrato','Fiscal de contrato'];
+const responsaveis=()=>[...S.pessoas.values()].filter(x=>FUNCOES_RESP.includes(x.funcao)).map(x=>x.nome).filter(Boolean).sort((a,b)=>a.localeCompare(b,'pt-BR'));
+const iniciais=n=>String(n||'').split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase();
+const NOVO_PROC=()=>({responsavel:'',sei:'',seiExtras:[],objeto:'',setor:'',pca:null,tipo:'',fase:COLUNAS[0].id,urgencia:'',obs:'',demanda:'',coffito:false,fontes:[],equipe:[],alertas:[]});
 function abrirFicha(id,novo){
   const p=id?S.proc.get(id):novo;if(!p)return;S.ficha={tipo:'proc',id:id||null};
   const nomes=nomesEquipe();
@@ -1553,6 +1563,7 @@ function abrirFicha(id,novo){
      <label class="full">Objeto<input id="f-objeto" value="${esc(p.objeto)}" required placeholder="Ex.: Aquisição de cadeiras para a sala de reunião"></label>
      <label>Número SEI<input id="f-sei" value="${esc(p.sei)}" placeholder="Digite só os números" inputmode="numeric" style="font-family:var(--mono)"></label>
      <label>Fase<select id="f-fase">${FASES.map(([k])=>opt(k,faseDe(p))).join('')}</select></label>
+     <label>Responsável na SELIC<select id="f-responsavel"><option value="">Sem responsável</option>${[...responsaveis(),...(p.responsavel&&!responsaveis().includes(p.responsavel)?[p.responsavel]:[])].map(n=>`<option value="${esc(n)}" ${n===p.responsavel?'selected':''}>${esc(n)}${responsaveis().includes(n)?'':' (fora da lista)'}</option>`).join('')}</select>${responsaveis().length?'':'<small class="muted">Cadastre a equipe em Configurações → Equipe.</small>'}</label>
      <label>Urgência<select id="f-urgencia"><option value="">Não definida</option>${Object.entries(URG).reverse().map(([k,n])=>`<option value="${k}" ${k===p.urgencia?'selected':''}>${n}</option>`).join('')}</select></label>
      <label>Setor demandante<select id="f-setor"><option value="">Não informado</option>${[...SETORES(),...(p.setor&&!SETORES().includes(p.setor)?[p.setor]:[])].map(s=>`<option value="${esc(s)}" ${s===p.setor?'selected':''}>${esc(s)}${SETORES().includes(s)?'':' (fora da lista)'}</option>`).join('')}</select></label>
      <label>Previsto no PCA<select id="f-pca"><option value="">Não informado</option><option value="s" ${p.pca===true?'selected':''}>Sim</option><option value="n" ${p.pca===false?'selected':''}>Não</option></select></label>
@@ -1581,7 +1592,7 @@ function abrirFicha(id,novo){
   const seiValido=ligarSEI($('#f-sei'));
   $('#fp').onsubmit=async e=>{e.preventDefault();
     const v=k=>$('#f-'+k)?.value.trim()??'';
-    const patch={objeto:v('objeto'),sei:v('sei'),fase:v('fase'),urgencia:v('urgencia'),setor:v('setor'),tipo:v('tipo'),obs:v('obs'),
+    const patch={objeto:v('objeto'),sei:v('sei'),fase:v('fase'),urgencia:v('urgencia'),responsavel:v('responsavel'),setor:v('setor'),tipo:v('tipo'),obs:v('obs'),
       pca:{s:true,n:false}[v('pca')]??null,coffito:$('#f-coffito').checked,equipe:eq.map(x=>({nome:x.nome.trim(),papel:x.papel,obs:x.obs||''}))};
     if($('#f-demanda'))patch.demanda=v('demanda');
     if(!seiValido())return;patch.sei=$('#f-sei').value.trim();
@@ -1596,7 +1607,7 @@ function abrirFicha(id,novo){
     const cur=S.proc.get(id),mud=[];
     for(const k of Object.keys(patch))if(JSON.stringify(patch[k])!==JSON.stringify(cur[k]??(k==='pca'?null:k==='equipe'?[]:k==='coffito'?false:'')))mud.push(k);
     if(!mud.length){$('#fmsg').textContent='Nada mudou.';return}
-    const nomesC={objeto:'objeto',sei:'SEI',fase:'fase',setor:'setor',tipo:'tipo',obs:'observações',pca:'PCA',coffito:'COFFITO',equipe:'gestor/fiscal',demanda:'demanda',urgencia:'urgência'};
+    const nomesC={objeto:'objeto',sei:'SEI',fase:'fase',setor:'setor',tipo:'tipo',obs:'observações',pca:'PCA',coffito:'COFFITO',equipe:'gestor/fiscal',demanda:'demanda',urgencia:'urgência',responsavel:'responsável'};
     const txt=mud.includes('fase')?`Fase: ${FNOME[cur.fase]} → ${FNOME[patch.fase]}`+(mud.length>1?'; também '+mud.filter(k=>k!=='fase').map(k=>nomesC[k]).join(', '):''):'Alterado: '+mud.map(k=>nomesC[k]).join(', ');
     if(await upd('processos',id,patch,txt))$('#fmsg').textContent='Salvo.';
   };
@@ -1706,7 +1717,7 @@ $('#novoProc').onclick=()=>{if(!S.write)return note('Sem permissão para editar.
 $('#xlsTudo').onclick=()=>exportar(true);
 /* ---------- busca geral ---------- */
 const FONTES_BUSCA=[
- ['Processos',()=>S.proc,x=>[x.objeto,x.sei,x.setor,x.obs,x.tipo,(x.equipe||[]).map(e=>e.nome).join(' ')],x=>x.objeto,x=>[x.sei||'sem SEI',FNOME[faseDe(x)]].join(' · '),x=>abrirFicha(x.id)],
+ ['Processos',()=>S.proc,x=>[x.objeto,x.sei,x.setor,x.obs,x.tipo,x.responsavel,(x.equipe||[]).map(e=>e.nome).join(' ')],x=>x.objeto,x=>[x.sei||'sem SEI',FNOME[faseDe(x)]].join(' · '),x=>abrirFicha(x.id)],
  ['Contratos',()=>S.contr,x=>[x.objeto,x.empresa,x.sei,x.situacao],x=>x.objeto,x=>[x.empresa||'empresa a definir',x.continuidade,x.indeterminado?'prazo indeterminado':x.vigencia?'até '+br(x.vigencia):''].filter(Boolean).join(' · '),x=>abrirContrato(x.id)],
  ['Tarefas',()=>S.tar,x=>[x.titulo,x.acao,x.notas,x.responsavel,x.sei],x=>x.titulo,x=>[x.responsavel||'sem responsável',x.prazo?'prazo '+br(x.prazo):'',x.status==='andamento'?'':'concluída'].filter(Boolean).join(' · '),x=>abrirTarefa(x.id)],
  ['Parcerias',()=>S.parcerias,x=>[x.nome,x.cnpj,x.objeto,x.sei,x.contato],x=>x.nome,x=>[x.tipo,x.situacao].filter(Boolean).join(' · '),x=>abrirParceria(x.id)],

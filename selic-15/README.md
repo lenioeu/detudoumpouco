@@ -110,7 +110,8 @@ Identidade visual conforme o manual de marca do Sistema COFFITO/CREFITOs: verdes
 ### Feito em 02/12/2026
 - Busca geral no topo (botão "Buscar", Ctrl+K ou /): processos, contratos, tarefas, parcerias e agenda.
 - Histórico de atividades completo em Configurações (só administradores), com filtros e exportação para Excel. Rota `/api/eventos`.
-- Prévias (ainda não implementadas): Minha mesa, Próximo passo e Responsável pelo processo.
+- Responsável pelo processo (só Equipe com função Servidor(a) da SELIC, Gestor(a) ou Fiscal): campo na ficha, selo no cartão, filtro no fluxo, coluna na tabela e no Excel, e gráfico "Carga de trabalho por responsável" em Indicadores.
+- Descartados pelo usuário: "Minha mesa" e "Próximo passo". No lugar do próximo passo virão **etiquetas** configuráveis (prévia em andamento).
 
 ### Regras e decisões já tomadas
 - Todo contrato pertence a um processo, o que o servidor confere. O contrato nasce sozinho quando o processo entra numa coluna de etapa "Em execução".
@@ -135,7 +136,7 @@ Identidade visual conforme o manual de marca do Sistema COFFITO/CREFITOs: verdes
 5. Valores financeiros (estimado, contratado, dotação), data de início e aditivos dos contratos.
 6. Tutorial de primeiro acesso. Faltam decisões: mini-teste, perfis gestor/fiscal e combinados do setor.
 7. Padronizar as exclusões de agenda, parcerias e equipe na janela "Tem certeza?".
-8. Responsável da SELIC por processo (prévia feita), link para o SEI, pauta semanal, tarefas automáticas de renovação e instalação como aplicativo.
+8. Etiquetas configuráveis (aguardando aprovação da prévia), link para o SEI, pauta semanal, tarefas automáticas de renovação e instalação como aplicativo.
 9. Ajustes de dados que dependem do setor:
    - marcar como Finalizado os seguros vencidos substituídos pelo emergencial;
    - marcar "prazo indeterminado" onde couber (ex.: energia elétrica);
