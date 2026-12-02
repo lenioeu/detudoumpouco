@@ -10,7 +10,7 @@ Endereço: `https://selic-15.leniogoularte.workers.dev` (protegido por login).
 |---|---|
 | Painel | Índice de Saúde do setor, alertas do dia, próximos 7 dias e atividade recente |
 | Indicadores | Indicadores do setor com faixas e variação e gráficos por coluna, urgência, responsável e vigência |
-| Fluxo de processos | Kanban com colunas configuráveis, arrastar para mudar de coluna, urgência por cor (baixa verde, média amarela, urgente vermelha) e ficha completa |
+| Fluxo de processos | Kanban com colunas configuráveis, arrastar para mudar de coluna, urgência por cor (baixa verde, média amarela, urgente vermelha), etiquetas e ficha completa |
 | Tabela | Todos os processos em linhas, com filtros, ordenação e exportação dos processos filtrados |
 | Contratos | Contratos com filtros por estado, vigência, gestor ou fiscal, setor e dados a completar, e ordenação. Todo contrato pertence a um processo; o contrato aparece sozinho quando o processo entra em execução, para completar empresa e vigência |
 | Linha do tempo | Vigência restante de cada contrato assinado e a janela de 120 dias para renovar |
@@ -20,7 +20,7 @@ Endereço: `https://selic-15.leniogoularte.workers.dev` (protegido por login).
 | Parcerias | Tabela de parceiros: credenciamentos, convênios e acordos, com vigência e contato |
 | Como usar? | Ajuda do sistema: como usar cada aba, avisos e Desfazer, indicador de conexão e perguntas frequentes, com busca |
 | Painel do PCA | Previsto × realizado, por setor, dependências do COFFITO e o que foi feito fora do plano |
-| Configurações | Só administradores: colunas do fluxo, usuários e níveis de acesso, equipe, setores demandantes e parâmetros |
+| Configurações | Só administradores: colunas do fluxo, usuários e níveis de acesso, equipe, setores demandantes, etiquetas e parâmetros |
 
 ## Como funciona
 
@@ -111,7 +111,8 @@ Identidade visual conforme o manual de marca do Sistema COFFITO/CREFITOs: verdes
 - Busca geral no topo (botão "Buscar", Ctrl+K ou /): processos, contratos, tarefas, parcerias e agenda.
 - Histórico de atividades completo em Configurações (só administradores), com filtros e exportação para Excel. Rota `/api/eventos`.
 - Responsável pelo processo (só Equipe com função Servidor(a) da SELIC, Gestor(a) ou Fiscal): campo na ficha, selo no cartão, filtro no fluxo, coluna na tabela e no Excel, e gráfico "Carga de trabalho por responsável" em Indicadores.
-- Descartados pelo usuário: "Minha mesa" e "Próximo passo". No lugar do próximo passo virão **etiquetas** configuráveis (prévia em andamento).
+- Descartados pelo usuário: "Minha mesa" e "Próximo passo". No lugar do próximo passo entraram as **etiquetas** configuráveis.
+- **Etiquetas dos processos:** o administrador cria, renomeia, escolhe a cor (8 opções), reordena e remove em Configurações → Etiquetas (`config/etiquetas`). O Editor marca e desmarca na ficha, com um clique; cada mudança vai para o histórico do processo. Aparecem no cartão do fluxo (até 3, depois "+N"), na Tabela, no filtro "Todas as etiquetas" do fluxo e da Tabela e na busca. **Não entram nas exportações para Excel nem nos Indicadores**, por decisão do usuário. Iniciais: Aguardando setor demandante, Aguardando jurídico, Pesquisa de preços, Impugnação ou recurso e Prioridade da presidência. Remover uma etiqueta não apaga o vínculo gravado no processo, só deixa de exibi-lo, e por isso o Desfazer restaura tudo.
 
 ### Regras e decisões já tomadas
 - Todo contrato pertence a um processo, o que o servidor confere. O contrato nasce sozinho quando o processo entra numa coluna de etapa "Em execução".
@@ -136,7 +137,7 @@ Identidade visual conforme o manual de marca do Sistema COFFITO/CREFITOs: verdes
 5. Valores financeiros (estimado, contratado, dotação), data de início e aditivos dos contratos.
 6. Tutorial de primeiro acesso. Faltam decisões: mini-teste, perfis gestor/fiscal e combinados do setor.
 7. Padronizar as exclusões de agenda, parcerias e equipe na janela "Tem certeza?".
-8. Etiquetas configuráveis (aguardando aprovação da prévia), link para o SEI, pauta semanal, tarefas automáticas de renovação e instalação como aplicativo.
+8. Link para o SEI, pauta semanal, tarefas automáticas de renovação e instalação como aplicativo.
 9. Ajustes de dados que dependem do setor:
    - marcar como Finalizado os seguros vencidos substituídos pelo emergencial;
    - marcar "prazo indeterminado" onde couber (ex.: energia elétrica);

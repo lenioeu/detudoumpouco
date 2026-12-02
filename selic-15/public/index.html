@@ -79,6 +79,17 @@ main{padding-block:4px 40px}
 .chip.warn{background:var(--warn-soft);color:var(--warn)}
 .chip.crit{background:var(--crit-soft);color:var(--crit)}
 .chip.ok{background:var(--ok-soft);color:var(--ok)}
+/* etiquetas: retângulo com bolinha, diferente dos chips redondos */
+.et{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;padding:1px 8px 1px 6px;border-radius:4px;background:var(--eb);color:var(--ef);border:1px solid var(--ed);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;line-height:1.5}
+.et::before{content:"";flex:0 0 7px;height:7px;border-radius:50%;background:var(--ed)}
+.et.off{background:transparent;color:var(--muted);border-style:dashed;border-color:var(--line);font-weight:500}
+.et.off::before{background:var(--line)}
+button.et{cursor:pointer;font-family:inherit}
+button.et:disabled{cursor:default}
+.et-mais{font-size:11px;color:var(--muted);align-self:center}
+.et-cores{display:flex;gap:4px;flex-wrap:wrap}
+.et-cor{width:22px;height:22px;border-radius:50%;border:2px solid transparent;cursor:pointer;background:var(--ed);padding:0}
+.et-cor[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 2px var(--surface)}
 .foldbtn{background:none;border:0;color:var(--accent);cursor:pointer;font-size:12px;padding:0 12px 10px;text-align:left}
 /* tabelas */
 .tbl{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px}
@@ -413,13 +424,23 @@ function aplicarConfig(){const q=S.config.get('quadro');COLUNAS=q?.colunas?.leng
   FASES=COLUNAS.map(c=>[c.id,c.nome]);FNOME=Object.fromEntries(FASES);CMETA=Object.fromEntries(COLUNAS.map(c=>[c.id,c]))}
 const SETORES_PADRAO=['DIRETORIA','PRESIDÊNCIA','SEFIN','SELIC'];
 const SETORES=()=>{const l=S.config.get('setores')?.lista;return Array.isArray(l)?l:SETORES_PADRAO};
+// Etiquetas dos processos: lista configurável (nome e cor) em config/etiquetas. Só aparecem na tela (fora do Excel e dos indicadores).
+const ET_CORES={verde:['#e3f4ea','#1d6b3f','#2f8a57'],azul:['#e2ecfb','#1f4f96','#2f5fa8'],roxo:['#efe4f8','#6a3596','#8a4fb8'],laranja:['#fdebd6','#8a4a00','#d97706'],
+  vermelho:['#fbe0de','#a11d1d','#c62828'],amarelo:['#fff3c4','#6b4e00','#e0a800'],rosa:['#fce4ef','#9b1d5a','#d63384'],cinza:['#eceff1','#40484d','#78828a']};
+const ETIQUETAS_PADRAO=[{id:'et-aguarda-setor',nome:'Aguardando setor demandante',cor:'laranja'},{id:'et-aguarda-jur',nome:'Aguardando jurídico',cor:'roxo'},
+  {id:'et-pesquisa',nome:'Pesquisa de preços',cor:'azul'},{id:'et-impugnacao',nome:'Impugnação ou recurso',cor:'vermelho'},{id:'et-presidencia',nome:'Prioridade da presidência',cor:'verde'}];
+const ETIQUETAS=()=>{const l=S.config.get('etiquetas')?.lista;return Array.isArray(l)?l:ETIQUETAS_PADRAO};
+const etiquetasDe=p=>{const m=new Map(ETIQUETAS().map(e=>[e.id,e]));return (p.etiquetas||[]).map(id=>m.get(id)).filter(Boolean)};
+const etVars=c=>{const v=ET_CORES[c]||ET_CORES.cinza;return `--eb:${v[0]};--ef:${v[1]};--ed:${v[2]}`};
+const etHTML=(e,attrs='',tag='span')=>`<${tag} class="et" style="${etVars(e.cor)}" title="Etiqueta: ${esc(e.nome)}" ${attrs}>${esc(e.nome)}</${tag}>`;
+const etFiltroHTML=()=>`<select id="etF" aria-label="Etiqueta"><option value="">Todas as etiquetas</option><option value="__sem" ${S.etF==='__sem'?'selected':''}>Sem etiqueta</option>${ETIQUETAS().map(e=>`<option value="${esc(e.id)}" ${e.id===S.etF?'selected':''}>${esc(e.nome)} (${[...S.proc.values()].filter(p=>(p.etiquetas||[]).includes(e.id)).length})</option>`).join('')}</select>`;
 const JANELA=()=>+(S.config.get('parametros')?.janela)||120;
 const faseDe=p=>CMETA[p.fase]?p.fase:COLUNAS[0].id;
 const etapa=f=>(CMETA[f]||CMETA[COLUNAS[0].id])?.etapa||'nao_iniciado';
 const exigeDesig=f=>!!CMETA[f]?.designacao;
 const S={painel:null,meuNome:'',nivel:'editor',usuarios:[],config:new Map(),parcerias:new Map(),pessoas:new Map(),urg:'',metas:new Map(),metasArq:false,proc:new Map(),contr:new Map(),tar:new Map(),agenda:new Map(),ok:{processos:0,contratos:0,tarefas:0,agenda:0},
   tab:{sort:'objeto',dir:1,fase:'',pca:''},cal:null,
-  view:'quadro',q:'',setor:'',pend:false,abertas:{},feitas:false,resp:'',
+  view:'quadro',q:'',setor:'',pend:false,etF:'',abertas:{},feitas:false,resp:'',
   ficha:null,me:null,write:true,names:{}};
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -483,7 +504,7 @@ function note(m){const n=$('#notice');n.textContent=m;n.hidden=false}
 let raf=0;function schedule(){cancelAnimationFrame(raf);raf=requestAnimationFrame(render)}
 const quem=e=>!e?'alguém da equipe':S.names[e]||(String(e).includes('@')?String(e).split('@')[0]:e);
 const MSG_SALVO={processos:'Processo salvo',contratos:'Contrato salvo',tarefas:'Tarefa salva',agenda:'Evento salvo',metas:'Meta salva',parcerias:'Parceria salva',pessoas:'Dados da pessoa salvos'};
-const MSG_ACAO={tarefa_concluida:'Tarefa concluída',reabrir:'Tarefa reaberta',pendencia:'Pendência marcada como resolvida',andamento:'Andamento registrado no histórico',contrato:'Contrato salvo'};
+const MSG_ACAO={tarefa_concluida:'Tarefa concluída',reabrir:'Tarefa reaberta',pendencia:'Pendência marcada como resolvida',andamento:'Andamento registrado no histórico',contrato:'Contrato salvo',etiqueta:'Etiquetas atualizadas'};
 const MSG_CRIADO={contratos:'Contrato cadastrado',processos:'Processo cadastrado',tarefas:'Tarefa criada',agenda:'Evento adicionado à agenda',metas:'Meta criada',parcerias:'Parceria cadastrada',pessoas:'Pessoa adicionada à equipe'};
 const MSG_EXCLUIDO={contratos:'Contrato excluído',processos:'Processo excluído',agenda:'Evento excluído',metas:'Meta excluída',parcerias:'Parceria excluída',pessoas:'Pessoa excluída da equipe'};
 const copia=v=>v===undefined?null:JSON.parse(JSON.stringify(v));
@@ -615,7 +636,8 @@ function filtroProc(p){
   if(S.pend&&!(p.alertas||[]).length)return false;
   if(S.urg&&(S.urg==='nd'?p.urgencia:p.urgencia!==S.urg))return false;
   if(S.respF&&(S.respF==='__sem'?p.responsavel:S.respF==='__meus'?norm(p.responsavel)!==norm(S.meuNome)||!S.meuNome:p.responsavel!==S.respF))return false;
-  if(S.q){const q=norm(S.q);if(!norm([p.objeto,p.sei,p.setor,p.obs,(p.equipe||[]).map(e=>e.nome).join(' ')].join(' ')).includes(q))return false}
+  if(S.etF&&(S.etF==='__sem'?etiquetasDe(p).length:!(p.etiquetas||[]).includes(S.etF)))return false;
+  if(S.q){const q=norm(S.q);if(!norm([p.objeto,p.sei,p.setor,p.obs,(p.equipe||[]).map(e=>e.nome).join(' '),etiquetasDe(p).map(e=>e.nome).join(' ')].join(' ')).includes(q))return false}
   return true;
 }
 function cardHTML(p){
@@ -625,6 +647,7 @@ function cardHTML(p){
   return `<button class="card u-${p.urgencia||'nd'}" draggable="${S.write}" data-id="${esc(p.id)}" type="button">
    ${URG[p.urgencia]?`<span class="chip u-${p.urgencia}">${URG[p.urgencia]}</span>`:''}
    <span class="obj">${esc(p.objeto||'(sem objeto)')}</span>
+   ${(()=>{const es=etiquetasDe(p);return es.length?`<span class="chips">${es.slice(0,3).map(e=>etHTML(e)).join('')}${es.length>3?`<span class="et-mais" title="${esc(es.slice(3).map(e=>e.nome).join(', '))}">+${es.length-3}</span>`:''}</span>`:''})()}
    <span class="sei">${esc(p.sei||'sem SEI')}</span>
    <span class="chips">
     ${p.setor?`<span class="chip acc">${esc(p.setor)}</span>`:''}
@@ -642,10 +665,11 @@ function vQuadro(){
   const ps=[...S.proc.values()].filter(filtroProc).sort((a,b)=>urgRank(a)-urgRank(b)||(a.objeto||'').localeCompare(b.objeto||''));
   $('#main').innerHTML=`
   <div class="bar">
-   <input type="search" id="q" placeholder="Buscar objeto, SEI, pessoa ou observação" value="${esc(S.q)}" aria-label="Buscar">
+   <input type="search" id="q" placeholder="Buscar objeto, SEI, pessoa, etiqueta ou observação" value="${esc(S.q)}" aria-label="Buscar">
    <select id="setor" aria-label="Setor demandante"><option value="">Todos os setores</option>${setores.map(s=>`<option ${s===S.setor?'selected':''}>${esc(s)}</option>`).join('')}</select>
    <select id="urg" aria-label="Urgência"><option value="">Todas as urgências</option>${Object.entries(URG).map(([k,n])=>`<option value="${k}" ${k===S.urg?'selected':''}>${n}</option>`).join('')}<option value="nd" ${S.urg==='nd'?'selected':''}>Sem urgência definida</option></select>
    <select id="respF" aria-label="Responsável"><option value="">Todos os responsáveis</option><option value="__meus" ${S.respF==='__meus'?'selected':''}>Só os meus</option><option value="__sem" ${S.respF==='__sem'?'selected':''}>Sem responsável</option>${[...new Set([...S.proc.values()].map(p=>p.responsavel).filter(Boolean))].sort().map(n=>`<option value="${esc(n)}" ${n===S.respF?'selected':''}>${esc(n)}</option>`).join('')}</select>
+   ${etFiltroHTML()}
    <label><input type="checkbox" id="pend" ${S.pend?'checked':''}> Só com pendência</label>
    <span class="urg-leg small muted"><i class="u-baixa"></i>Baixa <i class="u-media"></i>Média <i class="u-urgente"></i>Urgente</span>
   </div>
@@ -659,6 +683,7 @@ function vQuadro(){
   $('#setor').onchange=e=>{S.setor=e.target.value;vQuadro()};
   $('#urg').onchange=e=>{S.urg=e.target.value;vQuadro()};
   $('#respF').onchange=e=>{S.respF=e.target.value;vQuadro()};
+  $('#etF').onchange=e=>{S.etF=e.target.value;vQuadro()};
   $('#pend').onchange=e=>{S.pend=e.target.checked;vQuadro()};
   const b=$('#board');
   b.onclick=e=>{const o=e.target.closest('[data-open]'),c=e.target.closest('[data-close]'),card=e.target.closest('.card');
@@ -799,16 +824,17 @@ function vTabela(){
    <select id="tf" aria-label="Fase"><option value="">Todas as fases</option>${FASES.map(([k,n])=>`<option value="${k}" ${k===T.fase?'selected':''}>${esc(n)}</option>`).join('')}</select>
    <select id="setor" aria-label="Setor"><option value="">Todos os setores</option>${setores.map(s=>`<option ${s===S.setor?'selected':''}>${esc(s)}</option>`).join('')}</select>
    <select id="tp" aria-label="PCA"><option value="">PCA: todos</option><option value="s" ${T.pca==='s'?'selected':''}>No PCA</option><option value="n" ${T.pca==='n'?'selected':''}>Fora do PCA</option><option value="x" ${T.pca==='x'?'selected':''}>PCA não informado</option></select>
+   ${etFiltroHTML()}
    <label><input type="checkbox" id="pend" ${S.pend?'checked':''}> Só com pendência</label>
    <button class="btn pri" id="xls" type="button">Exportar para Excel</button></div>
   <p class="muted" id="xmsg" style="font-size:12px;margin:-4px 0 10px">${rows.length} de ${S.proc.size} processos. A exportação leva os processos filtrados e, em abas separadas, todos os contratos, tarefas, designações e eventos da agenda.</p>
   <div class="tbl tall"><table><thead><tr>${COLS.map(([k,l])=>`<th class="sort" data-k="${k}" ${T.sort===k?`aria-sort="${T.dir>0?'ascending':'descending'}"`:''}>${l}</th>`).join('')}</tr></thead>
   <tbody>${rows.map(p=>`<tr class="click" data-id="${esc(p.id)}">${COLS.map(([k,,g])=>{const v=g(p);
-    return k==='objeto'?`<td style="min-width:240px"><b>${esc(v)}</b></td>`:k==='sei'?`<td class="sei" style="white-space:nowrap">${esc(v||'—')}</td>`
+    return k==='objeto'?`<td style="min-width:240px"><b>${esc(v)}</b>${etiquetasDe(p).length?`<div class="chips" style="margin-top:4px">${etiquetasDe(p).map(e=>etHTML(e)).join('')}</div>`:''}</td>`:k==='sei'?`<td class="sei" style="white-space:nowrap">${esc(v||'—')}</td>`
      :k==='pend'?`<td class="num">${v?`<span class="chip warn">${v}</span>`:''}</td>`:k==='tarefas'?`<td class="num">${v||''}</td>`:`<td>${esc(v)}</td>`}).join('')}</tr>`).join('')||`<tr><td colspan="${COLS.length}" class="muted">Nenhum processo com esses filtros.</td></tr>`}</tbody></table></div>`;
   const q=$('#q');q.oninput=()=>{S.q=q.value;const p=q.selectionStart;vTabela();const n=$('#q');n.focus();n.setSelectionRange(p,p)};
   $('#tf').onchange=e=>{T.fase=e.target.value;vTabela()};$('#setor').onchange=e=>{S.setor=e.target.value;vTabela()};
-  $('#tp').onchange=e=>{T.pca=e.target.value;vTabela()};$('#pend').onchange=e=>{S.pend=e.target.checked;vTabela()};
+  $('#tp').onchange=e=>{T.pca=e.target.value;vTabela()};$('#etF').onchange=e=>{S.etF=e.target.value;vTabela()};$('#pend').onchange=e=>{S.pend=e.target.checked;vTabela()};
   $('#main thead').onclick=e=>{const th=e.target.closest('th');if(!th)return;if(T.sort===th.dataset.k)T.dir*=-1;else{T.sort=th.dataset.k;T.dir=1}vTabela()};
   $('#main tbody').onclick=e=>{const r=e.target.closest('tr[data-id]');if(r)abrirFicha(r.dataset.id)};
   $('#xls').onclick=()=>exportar(false);
@@ -973,7 +999,7 @@ function carregarPainel(){clearTimeout(painelT);painelT=setTimeout(async()=>{
   if(painelReq)return;painelReq=API('GET','/painel');
   try{S.painel=await painelReq;if(S.view==='painel')vPainel();else if(S.view==='indicadores')vIndicadores()}catch{}finally{painelReq=null}},300)}
 const NIVEL_SAUDE=s=>s>=90?['Exemplar','ex']:s>=75?['Bom','bom']:s>=50?['Em evolução','evo']:['Atenção','aten'];
-const TIPO_EV={tarefa_no_prazo:'concluiu uma tarefa no prazo',tarefa_atrasada:'concluiu uma tarefa atrasada',tarefa_concluida:'concluiu uma tarefa',pendencia:'resolveu uma pendência',andamento:'registrou um andamento',
+const TIPO_EV={tarefa_no_prazo:'concluiu uma tarefa no prazo',tarefa_atrasada:'concluiu uma tarefa atrasada',tarefa_concluida:'concluiu uma tarefa',pendencia:'resolveu uma pendência',etiqueta:'mudou as etiquetas de um processo',andamento:'registrou um andamento',
   fase:'mudou a fase de um processo',contrato:'atualizou um contrato',agenda:'marcou um evento na agenda',novo_processo:'cadastrou um processo',nova_tarefa:'criou uma tarefa',
   nova_meta:'criou uma meta',meta:'atualizou uma meta',nova_parceria:'cadastrou uma parceria',nova_pessoa:'cadastrou uma pessoa na equipe',novo_registro:'cadastrou um registro',configuracao:'alterou as configurações',backup:'baixou o backup completo',contrato_auto:'teve contrato criado automaticamente (processo em execução)',restauracao:'restaurou um item excluído',desfazer:'desfez uma alteração',exclusao:'excluiu um item',relatorio:'enviou o relatório diário',relatorio_erro:'tentou enviar o relatório diário (falhou)',edicao:'atualizou uma ficha',registro:'registrou no histórico',exclusao:'excluiu um item',reabrir:'reabriu uma tarefa'};
 function gauge(v){const r=52,c=2*Math.PI*r,f=Math.max(0,Math.min(100,v))/100;
@@ -1274,14 +1300,14 @@ function abrirParceria(id,novo){
 /* ---------- configurações ---------- */
 const NIVEL_NOME={admin:'Administrador',editor:'Editor',leitor:'Leitor',pendente:'Aguardando aprovação',bloqueado:'Acesso recusado'};
 const FUNCOES=['Servidor(a) da SELIC','Gestor(a) de contrato','Fiscal de contrato','Estagiário(a)','Outro setor'];
-let cfgCols=null;
+let cfgCols=null,cfgEts=null;
 async function vConfig(){
   if(S.nivel!=='admin'){$('#main').innerHTML='<div class="empty">Só administradores acessam as configurações.</div>';return}
   if(!cfgCols)cfgCols=COLUNAS.map(c=>({...c}));
   const cont=id=>[...S.proc.values()].filter(p=>faseDe(p)===id).length;
   const pes=[...S.pessoas.values()].sort((a,b)=>(a.nome||'').localeCompare(b.nome||'','pt-BR'));
   $('#main').innerHTML=`<div class="cfg">
-   <nav class="cfg-nav" aria-label="Seções"><a href="#cfg-colunas">Colunas do fluxo</a><a href="#cfg-usuarios">Usuários e acesso</a><a href="#cfg-equipe">Equipe</a><a href="#cfg-setores">Setores demandantes</a><a href="#cfg-param">Parâmetros</a><a href="#cfg-hist">Histórico de atividades</a></nav>
+   <nav class="cfg-nav" aria-label="Seções"><a href="#cfg-colunas">Colunas do fluxo</a><a href="#cfg-usuarios">Usuários e acesso</a><a href="#cfg-equipe">Equipe</a><a href="#cfg-setores">Setores demandantes</a><a href="#cfg-etiquetas">Etiquetas</a><a href="#cfg-param">Parâmetros</a><a href="#cfg-hist">Histórico de atividades</a></nav>
    <section class="card" id="cfg-colunas"><h2>Colunas do fluxo de processos</h2>
     <p class="muted small">Renomeie, reordene, crie ou remova colunas. A <b>etapa</b> diz ao sistema o que a coluna significa, e é ela que alimenta o Painel do PCA e os indicadores. Marque <b>exige gestor e fiscal</b> nas colunas em que o processo já precisa de designação.</p>
     <div class="tbl"><table class="cfgt"><thead><tr><th>Ordem</th><th>Nome da coluna</th><th>Etapa</th><th>Exige gestor e fiscal</th><th>Processos</th><th></th></tr></thead><tbody id="colsBody">
@@ -1319,6 +1345,17 @@ async function vConfig(){
     <form id="fset" class="form" style="grid-template-columns:minmax(0,320px) auto;align-items:end;margin-top:10px">
      <label>Novo setor<input id="ns-nome" maxlength="60" placeholder="Ex.: COMUNICAÇÃO"></label><button class="btn pri">Adicionar setor</button>
      <span id="setmsg" class="muted small full"></span></form></section>
+
+   <section class="card" id="cfg-etiquetas"><h2>Etiquetas dos processos</h2>
+    <p class="muted small">Etiquetas que a equipe marca na ficha do processo e que aparecem no cartão do fluxo e no filtro. Servem só para organizar a tela: não entram nas exportações para Excel nem nos indicadores. Remover uma etiqueta tira ela de todos os processos (dá para desfazer).</p>
+    <div class="tbl"><table class="cfgt" style="min-width:520px"><thead><tr><th>Ordem</th><th>Nome e cor</th><th class="num">Processos</th><th></th></tr></thead><tbody id="etBody">${(cfgEts||ETIQUETAS()).map((e,i,l)=>`<tr>
+      <td style="white-space:nowrap"><button class="btn sm" type="button" data-etup="${i}" ${i?'':'disabled'} aria-label="Subir">↑</button> <button class="btn sm" type="button" data-etdn="${i}" ${i<l.length-1?'':'disabled'} aria-label="Descer">↓</button></td>
+      <td style="min-width:240px"><input data-etnome="${i}" value="${esc(e.nome)}" maxlength="40" aria-label="Nome da etiqueta" style="width:100%"><div style="margin:6px 0" data-etprev="${i}">${etHTML(e)}</div>
+       <div class="et-cores">${Object.keys(ET_CORES).map(c=>`<button type="button" class="et-cor" style="${etVars(c)}" data-etcor="${i}" data-c="${c}" aria-pressed="${c===e.cor}" aria-label="Cor ${c}" title="${c}"></button>`).join('')}</div></td>
+      <td class="num">${e._novo?'—':[...S.proc.values()].filter(p=>(p.etiquetas||[]).includes(e.id)).length}</td>
+      <td><button class="btn sm" type="button" data-etrm="${i}">Remover</button></td></tr>`).join('')||'<tr><td colspan="4" class="muted">Nenhuma etiqueta. Use "+ Nova etiqueta".</td></tr>'}</tbody></table></div>
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center"><button class="btn" type="button" id="addEt">+ Nova etiqueta</button>
+     <span id="etmsg" class="muted small" style="margin-right:auto">${cfgEts?'Mudanças não salvas.':''}</span><button class="btn" type="button" id="resetEt" ${cfgEts?'':'disabled'}>Descartar mudanças</button><button class="btn pri" type="button" id="saveEt">Salvar etiquetas</button></div></section>
 
    <section class="card" id="cfg-param"><h2>Parâmetros</h2>
     <form class="form" id="fparam" style="max-width:520px"><label class="full">Janela de renovação de contratos (dias antes do fim da vigência)
@@ -1399,6 +1436,32 @@ async function vConfig(){
   $('#fset').onsubmit=e=>{e.preventDefault();const s=$('#ns-nome').value.trim().toUpperCase();if(!s)return;
     if(SETORES().some(x=>norm(x)===norm(s)))return $('#setmsg').textContent='Esse setor já está na lista.';
     salvarSetores([...SETORES(),s].sort((a,b)=>a.localeCompare(b,'pt-BR')),`Setor "${s}" adicionado`)};
+  // etiquetas
+  const etRedesenhar=()=>{vConfig();setTimeout(()=>document.getElementById('cfg-etiquetas')?.scrollIntoView({block:'start'}),30)};
+  const etEd=()=>cfgEts||(cfgEts=ETIQUETAS().map(e=>({...e})));
+  $('#etBody').oninput=e=>{const i=e.target.dataset.etnome;if(i==null)return;const l=etEd();l[+i].nome=e.target.value;
+    $(`[data-etprev="${i}"]`).innerHTML=etHTML({...l[+i],nome:l[+i].nome||'(sem nome)'});$('#etmsg').textContent='Mudanças não salvas.';$('#resetEt').disabled=false};
+  $('#etBody').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+    if(d.etup){const l=etEd(),i=+d.etup;[l[i-1],l[i]]=[l[i],l[i-1]]}
+    else if(d.etdn){const l=etEd(),i=+d.etdn;[l[i+1],l[i]]=[l[i],l[i+1]]}
+    else if(d.etcor){etEd()[+d.etcor].cor=d.c}
+    else if(d.etrm){const l=etEd(),x=l[+d.etrm],n=[...S.proc.values()].filter(p=>(p.etiquetas||[]).includes(x.id)).length;
+      if(n&&!await confirmar({titulo:`Remover a etiqueta "${x.nome}"?`,texto:`Ela está em ${n} processo(s) e sai de todos eles quando você salvar. Dá para desfazer logo depois.`,botao:'Sim, remover'}))return;
+      l.splice(+d.etrm,1)}
+    else return;
+    etRedesenhar()};
+  $('#addEt').onclick=()=>{etEd().push({id:'et-'+Math.random().toString(36).slice(2,9),nome:'',cor:'cinza',_novo:true});etRedesenhar();
+    setTimeout(()=>{const ins=document.querySelectorAll('[data-etnome]');ins[ins.length-1]?.focus()},60)};
+  $('#resetEt').onclick=()=>{cfgEts=null;etRedesenhar()};
+  $('#saveEt').onclick=async()=>{const l=(cfgEts||ETIQUETAS()).map(e=>({id:e.id,nome:String(e.nome||'').trim().slice(0,40),cor:ET_CORES[e.cor]?e.cor:'cinza'}));
+    if(l.some(e=>!e.nome))return $('#etmsg').textContent='Dê um nome a todas as etiquetas (ou remova as vazias).';
+    if(new Set(l.map(e=>norm(e.nome))).size<l.length)return $('#etmsg').textContent='Há duas etiquetas com o mesmo nome.';
+    const ant=ETIQUETAS().map(e=>({...e})),fora=ant.filter(e=>!l.some(x=>x.id===e.id));
+    try{await API('PUT','/docs/config/etiquetas',{data:{lista:l},texto:'Etiquetas alteradas'+(fora.length?': removida(s) '+fora.map(e=>e.nome).join(', '):'')});
+      await sync();cfgEts=null;etRedesenhar();
+      toast(fora.length?`Etiquetas salvas · ${fora.map(e=>'"'+e.nome+'"').join(', ')} saiu dos processos`:'Etiquetas salvas',async()=>{
+        await API('PUT','/docs/config/etiquetas',{data:{lista:ant},texto:'Alteração de etiquetas desfeita'});await sync();if(S.view==='config')vConfig()})}
+    catch(er){$('#etmsg').textContent='Não foi possível salvar ('+(er.message||er.code)+').'}};
   // histórico de atividades
   S.hist=S.hist||{f:{},itens:[],mais:false};
   const NOME_COL={processos:'Processo',contratos:'Contrato',tarefas:'Tarefa',agenda:'Evento',parcerias:'Parceria',pessoas:'Equipe',config:'Configuração',sistema:'Sistema',metas:'Meta'};
@@ -1462,6 +1525,7 @@ const AJUDA=[
   <li><b>Número SEI:</b> digite só os números; o sistema coloca os pontos, a barra e o traço. Número incompleto não é aceito, e o sistema avisa se o número já estiver em outro processo (inclusive quando só os dois últimos dígitos mudam, o que costuma ser erro de digitação).</li>
   <li><b>Mudar de fase:</b> arraste o cartão para outra coluna, ou mude o campo "Fase" na ficha.</li>
   <li><b>Abrir a ficha:</b> clique no cartão. Ali você edita os dados, define gestor e fiscal, registra andamentos e vê o histórico.</li>
+  <li><b>Etiquetas:</b> na ficha, clique numa etiqueta para marcar ou desmarcar (ex.: "Aguardando jurídico"). Elas aparecem no cartão e no filtro "Todas as etiquetas". Servem só para organizar a tela: não entram no Excel nem nos indicadores.</li>
   <li><b>Urgência:</b> na ficha, escolha Baixa (verde), Média (amarela) ou Urgente (vermelha). A cor aparece no cartão, e os urgentes sobem para o topo da coluna.</li>
   <li><b>Registrar andamento:</b> na ficha, escreva no campo do histórico (ex.: "enviado à PROJUR") e clique em "Registrar". Fica gravado com data e seu nome.</li>
   <li><b>Pendências:</b> avisos do sistema (ex.: status diferente entre planilhas). Depois de conferir, clique em "Resolvido".</li>
@@ -1506,6 +1570,7 @@ const AJUDA=[
   <li><b>Usuários e acesso:</b> aprovar quem pediu acesso e mudar o nível de cada pessoa.</li>
   <li><b>Equipe:</b> nomes sugeridos nos campos de responsável, gestor e fiscal.</li>
   <li><b>Setores demandantes:</b> adicionar e remover setores.</li>
+  <li><b>Etiquetas:</b> criar, renomear, mudar a cor, reordenar e remover as etiquetas dos processos.</li>
   <li><b>Parâmetros:</b> janela de renovação de contratos (padrão: 120 dias).</li></ul>`},
  {id:'faq',t:'Perguntas frequentes',h:`<dl class="faq">
   <dt>Errei uma alteração. Como volto?</dt><dd>Clique em "Desfazer" no aviso que aparece embaixo. Se o aviso já sumiu, corrija na ficha; o histórico mostra o que era antes.</dd>
@@ -1628,7 +1693,16 @@ function renderFichaDyn(){
   const p=S.proc.get(F.id);if(!p){fechar();return}
   const cs=[...S.contr.values()].filter(c=>c.processo===p.id);
   const ts=[...S.tar.values()].filter(t=>t.processo===p.id);
-  $('#fdyn-top').innerHTML=`<div class="chips"><span class="chip acc">${esc(FNOME[faseDe(p)]||p.fase)}</span>${p.setor?`<span class="chip">${esc(p.setor)}</span>`:''}</div>`;
+  const etsP=p.etiquetas||[],todas=ETIQUETAS();
+  $('#fdyn-top').innerHTML=`<div class="chips"><span class="chip acc">${esc(FNOME[faseDe(p)]||p.fase)}</span>${p.setor?`<span class="chip">${esc(p.setor)}</span>`:''}</div>
+   <section><h4>Etiquetas</h4><div class="chips" id="fEts">${S.write
+     ?todas.map(e=>etsP.includes(e.id)?etHTML(e,`type="button" data-et="${esc(e.id)}" aria-pressed="true" title="Clique para tirar"`,'button')
+       :`<button type="button" class="et off" data-et="${esc(e.id)}" aria-pressed="false" title="Clique para marcar">${esc(e.nome)}</button>`).join('')||'<span class="muted small">Nenhuma etiqueta cadastrada. Um administrador cria em Configurações → Etiquetas.</span>'
+     :etiquetasDe(p).map(e=>etHTML(e)).join('')||'<span class="muted small">Sem etiquetas.</span>'}</div>
+    ${S.write&&todas.length?'<p class="muted small" style="margin:8px 0 0">Clique para marcar ou desmarcar. A mudança é salva na hora e fica no histórico.</p>':''}</section>`;
+  $('#fEts').onclick=e=>{const b=e.target.closest('[data-et]');if(!b||!S.write)return;const id=b.dataset.et,et=todas.find(x=>x.id===id),cur=S.proc.get(p.id)?.etiquetas||[],on=cur.includes(id);
+    const nova=on?cur.filter(x=>x!==id):[...cur,id];
+    b.disabled=true;upd('processos',p.id,{etiquetas:nova},`Etiquetas: ${on?'−':'+'} ${et?.nome||id}`,'etiqueta')};
   $('#fdyn').innerHTML=`
    ${(p.alertas||[]).length?`<section><h4>Pendências a conferir</h4><ul class="list">${p.alertas.map((a,i)=>`<li><span>⚠ ${esc(a)}</span><button class="btn sm" type="button" data-res="${i}" ${S.write?'':'disabled'}>Resolvido</button></li>`).join('')}</ul></section>`:''}
    <section><h4>Contratos</h4>${S.write?`<button class="btn sm" type="button" id="cNovo" style="float:right;margin-top:-30px">+ Cadastrar contrato</button>`:''}${cs.length?`<ul class="list">${cs.map(c=>{const st=contrStatus(c);return `<li data-contr="${esc(c.id)}" style="cursor:pointer"><span><b>${esc(c.empresa||'Empresa a definir')}</b><br><span class="muted">${esc(c.objeto)} · vigência ${br(c.vigencia)}</span></span><span class="chip ${incompleto(c)?'warn':st[1]}">${incompleto(c)?'completar dados':esc(st[0])}</span></li>`}).join('')}</ul>`:'<span class="muted">Nenhum contrato vinculado.</span>'}</section>
@@ -1717,7 +1791,7 @@ $('#novoProc').onclick=()=>{if(!S.write)return note('Sem permissão para editar.
 $('#xlsTudo').onclick=()=>exportar(true);
 /* ---------- busca geral ---------- */
 const FONTES_BUSCA=[
- ['Processos',()=>S.proc,x=>[x.objeto,x.sei,x.setor,x.obs,x.tipo,x.responsavel,(x.equipe||[]).map(e=>e.nome).join(' ')],x=>x.objeto,x=>[x.sei||'sem SEI',FNOME[faseDe(x)]].join(' · '),x=>abrirFicha(x.id)],
+ ['Processos',()=>S.proc,x=>[x.objeto,x.sei,x.setor,x.obs,x.tipo,x.responsavel,(x.equipe||[]).map(e=>e.nome).join(' '),etiquetasDe(x).map(e=>e.nome).join(' ')],x=>x.objeto,x=>[x.sei||'sem SEI',FNOME[faseDe(x)]].join(' · '),x=>abrirFicha(x.id)],
  ['Contratos',()=>S.contr,x=>[x.objeto,x.empresa,x.sei,x.situacao],x=>x.objeto,x=>[x.empresa||'empresa a definir',x.continuidade,x.indeterminado?'prazo indeterminado':x.vigencia?'até '+br(x.vigencia):''].filter(Boolean).join(' · '),x=>abrirContrato(x.id)],
  ['Tarefas',()=>S.tar,x=>[x.titulo,x.acao,x.notas,x.responsavel,x.sei],x=>x.titulo,x=>[x.responsavel||'sem responsável',x.prazo?'prazo '+br(x.prazo):'',x.status==='andamento'?'':'concluída'].filter(Boolean).join(' · '),x=>abrirTarefa(x.id)],
  ['Parcerias',()=>S.parcerias,x=>[x.nome,x.cnpj,x.objeto,x.sei,x.contato],x=>x.nome,x=>[x.tipo,x.situacao].filter(Boolean).join(' · '),x=>abrirParceria(x.id)],
