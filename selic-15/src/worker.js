@@ -142,6 +142,19 @@ async function api(req, env, url, email) {
     return json(await env.DB.prepare('SELECT email,nome,nivel,criado_em FROM usuarios WHERE email=?').bind(em).first());
   }
   if (p[0] === 'painel' && m === 'GET') return json(await painel(env, false));
+  if (p[0] === 'eventos' && m === 'GET') {
+    if (eu.nivel !== 'admin') return json({ erro: 'Só administradores veem o histórico completo.' }, 403);
+    const q = url.searchParams, w = [], b = [];
+    if (q.get('email')) { w.push('email=?'); b.push(q.get('email')); }
+    if (q.get('col')) { w.push('col=?'); b.push(q.get('col')); }
+    if (q.get('de')) { w.push('em>=?'); b.push(q.get('de') + 'T03:00:00Z'); }
+    if (q.get('ate')) { w.push('em<?'); b.push(new Date(Date.parse(q.get('ate') + 'T03:00:00Z') + 864e5).toISOString()); }
+    if (q.get('texto')) { w.push('(texto LIKE ? OR tipo LIKE ? OR email LIKE ?)'); const s = '%' + q.get('texto') + '%'; b.push(s, s, s); }
+    if (q.get('antes')) { w.push('id<?'); b.push(+q.get('antes')); }
+    const lim = Math.min(+q.get('limite') || 100, 2000);
+    const r = (await env.DB.prepare(`SELECT id,em,email,col,doc,tipo,texto FROM eventos ${w.length ? 'WHERE ' + w.join(' AND ') : ''} ORDER BY id DESC LIMIT ?`).bind(...b, lim + 1).all()).results;
+    return json({ itens: r.slice(0, lim), mais: r.length > lim });
+  }
   if (p[0] === 'backup' && m === 'GET') {
     if (eu.nivel !== 'admin') return json({ erro: 'Só administradores baixam o backup completo.' }, 403);
     return json(await backup(env, email, true));

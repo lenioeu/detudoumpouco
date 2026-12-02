@@ -294,7 +294,7 @@ h1,h2,h3{font-family:var(--serif)}
 @media (max-width:700px){#fusr{grid-template-columns:1fr!important}}
 /* ---- aprovação de acesso ---- */
 .btn.sair{text-decoration:none;color:var(--muted)}.btn.sair:hover{color:var(--crit);border-color:var(--crit)}
-body.espera #conexao,body.espera nav.tabs,body.espera #attn,body.espera #novoProc,body.espera #xlsTudo,body.espera .user{display:none!important}
+body.espera #buscaG,body.espera #conexao,body.espera nav.tabs,body.espera #attn,body.espera #novoProc,body.espera #xlsTudo,body.espera .user{display:none!important}
 .espera-card{max-width:560px;margin:48px auto;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:28px;text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center}
 .espera-card h2{margin:8px 0 0;font-size:22px}.espera-card p{color:var(--muted);margin:0}.espera-card .form{width:100%}
 nav.tabs a .n.alerta{background:var(--crit);color:#fff}
@@ -332,6 +332,14 @@ tr.pend td{background:var(--warn-soft)}
 .sei-msg{color:var(--crit);font-size:12px;font-weight:600}.sei-msg:empty{display:none}
 input.invalido{border-color:var(--crit)!important;background:var(--crit-soft)!important}
 .confirma.aviso-tom .confirma-box{border-top-color:var(--warn)}.confirma.aviso-tom .perigo-pri{background:var(--brand-dark);border-color:var(--brand-dark)}
+/* ---- busca geral ---- */
+.busca-btn{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}.busca-btn kbd{font:11px var(--mono);border:1px solid var(--line);border-radius:4px;padding:0 4px;color:var(--muted)}
+.busca-g{align-items:start;padding-top:10vh}.busca-box{background:var(--surface);border-radius:14px;width:min(680px,100%);padding:14px;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+.busca-box input{width:100%;padding:12px 14px;font-size:16px;border:2px solid var(--brand);border-radius:10px;background:var(--surface)}
+.bg-res{max-height:60vh;overflow:auto;margin-top:10px;display:flex;flex-direction:column;gap:4px}.bg-res h4{margin:10px 4px 2px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.bg-item{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:1px solid transparent;background:none;border-radius:8px;padding:8px 10px;cursor:pointer;font:inherit;color:inherit}
+.bg-item:hover,.bg-item:focus-visible{background:var(--accent-soft);border-color:var(--brand-light)}.bg-item small{color:var(--muted)}.bg-dica{margin:8px 4px 0}
+@media (max-width:640px){.busca-btn kbd,.busca-btn{font-size:0}.busca-btn span{font-size:18px}}
 /* ---- contratos ---- */
 .filtros{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:-4px 0 12px}
 .filtros label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);min-width:0}
@@ -361,6 +369,7 @@ details.card summary{cursor:pointer}
   <div class="wrap top">
     <a class="brand" href="#painel" aria-label="SELIC-15, início"><img src="/img/crefito15-horizontal-reduzida.png" alt="CREFITO-15" width="121" height="52">
       <span class="sys"><b>SELIC-15</b><small>Setor de Licitações e Contratos</small></span></a>
+    <button type="button" class="btn busca-btn" id="buscaG" title="Buscar em todo o sistema (Ctrl+K ou /)"><span aria-hidden="true">⌕</span> Buscar<kbd>Ctrl K</kbd></button>
     <button type="button" id="conexao" class="conexao sync" aria-live="polite"><i aria-hidden="true"></i><span>Conectando…</span></button>
     <span class="user">Olá, <button id="quem" class="linklike" type="button" title="Alterar como seu nome aparece">…</button></span>
     <a class="btn sair" id="sair" href="/cdn-cgi/access/logout" title="Encerrar a sessão neste navegador">Sair</a>
@@ -961,7 +970,7 @@ function carregarPainel(){clearTimeout(painelT);painelT=setTimeout(async()=>{
 const NIVEL_SAUDE=s=>s>=90?['Exemplar','ex']:s>=75?['Bom','bom']:s>=50?['Em evolução','evo']:['Atenção','aten'];
 const TIPO_EV={tarefa_no_prazo:'concluiu uma tarefa no prazo',tarefa_atrasada:'concluiu uma tarefa atrasada',tarefa_concluida:'concluiu uma tarefa',pendencia:'resolveu uma pendência',andamento:'registrou um andamento',
   fase:'mudou a fase de um processo',contrato:'atualizou um contrato',agenda:'marcou um evento na agenda',novo_processo:'cadastrou um processo',nova_tarefa:'criou uma tarefa',
-  nova_meta:'criou uma meta',meta:'atualizou uma meta',nova_parceria:'cadastrou uma parceria',nova_pessoa:'cadastrou uma pessoa na equipe',novo_registro:'cadastrou um registro',configuracao:'alterou as configurações',backup:'baixou o backup completo',contrato_auto:'teve contrato criado automaticamente (processo em execução)',restauracao:'restaurou um item excluído',relatorio:'enviou o relatório diário',relatorio_erro:'tentou enviar o relatório diário (falhou)',edicao:'atualizou uma ficha',registro:'registrou no histórico',exclusao:'excluiu um item',reabrir:'reabriu uma tarefa'};
+  nova_meta:'criou uma meta',meta:'atualizou uma meta',nova_parceria:'cadastrou uma parceria',nova_pessoa:'cadastrou uma pessoa na equipe',novo_registro:'cadastrou um registro',configuracao:'alterou as configurações',backup:'baixou o backup completo',contrato_auto:'teve contrato criado automaticamente (processo em execução)',restauracao:'restaurou um item excluído',desfazer:'desfez uma alteração',exclusao:'excluiu um item',relatorio:'enviou o relatório diário',relatorio_erro:'tentou enviar o relatório diário (falhou)',edicao:'atualizou uma ficha',registro:'registrou no histórico',exclusao:'excluiu um item',reabrir:'reabriu uma tarefa'};
 function gauge(v){const r=52,c=2*Math.PI*r,f=Math.max(0,Math.min(100,v))/100;
   return `<svg viewBox="0 0 128 128" class="gauge" role="img" aria-label="Índice de saúde ${v} de 100"><circle cx="64" cy="64" r="${r}" class="g-bg"/>
    <circle cx="64" cy="64" r="${r}" class="g-fg" stroke-dasharray="${c*f} ${c}" transform="rotate(-90 64 64)"/>
@@ -1265,7 +1274,7 @@ async function vConfig(){
   const cont=id=>[...S.proc.values()].filter(p=>faseDe(p)===id).length;
   const pes=[...S.pessoas.values()].sort((a,b)=>(a.nome||'').localeCompare(b.nome||'','pt-BR'));
   $('#main').innerHTML=`<div class="cfg">
-   <nav class="cfg-nav" aria-label="Seções"><a href="#cfg-colunas">Colunas do fluxo</a><a href="#cfg-usuarios">Usuários e acesso</a><a href="#cfg-equipe">Equipe</a><a href="#cfg-setores">Setores demandantes</a><a href="#cfg-param">Parâmetros</a></nav>
+   <nav class="cfg-nav" aria-label="Seções"><a href="#cfg-colunas">Colunas do fluxo</a><a href="#cfg-usuarios">Usuários e acesso</a><a href="#cfg-equipe">Equipe</a><a href="#cfg-setores">Setores demandantes</a><a href="#cfg-param">Parâmetros</a><a href="#cfg-hist">Histórico de atividades</a></nav>
    <section class="card" id="cfg-colunas"><h2>Colunas do fluxo de processos</h2>
     <p class="muted small">Renomeie, reordene, crie ou remova colunas. A <b>etapa</b> diz ao sistema o que a coluna significa, e é ela que alimenta o Painel do PCA e os indicadores. Marque <b>exige gestor e fiscal</b> nas colunas em que o processo já precisa de designação.</p>
     <div class="tbl"><table class="cfgt"><thead><tr><th>Ordem</th><th>Nome da coluna</th><th>Etapa</th><th>Exige gestor e fiscal</th><th>Processos</th><th></th></tr></thead><tbody id="colsBody">
@@ -1309,6 +1318,18 @@ async function vConfig(){
      <input type="number" id="pr-janela" min="30" max="365" value="${JANELA()}"></label>
      <p class="full muted small" style="margin:0">Usada nos alertas, no calendário, na linha do tempo e nos indicadores. Padrão: 120 dias.</p>
      <div class="full"><span id="prmsg" class="muted small"></span> <button class="btn pri">Salvar parâmetros</button></div></form></section>
+
+   <section class="card" id="cfg-hist"><div class="card-head"><h2>Histórico de atividades</h2><button class="btn sm" type="button" id="hXls">Exportar para Excel</button></div>
+    <p class="muted small">Tudo o que foi feito no sistema, por quem e quando. Use os filtros para auditar uma pessoa, um período ou um tipo de item.</p>
+    <div class="filtros" id="hFiltros">
+     <label>Pessoa<select data-h="email"><option value="">Todas</option>${(S.usuarios||[]).map(u=>`<option value="${esc(u.email)}" ${S.hist?.f?.email===u.email?'selected':''}>${esc(u.nome||u.email)}</option>`).join('')}</select></label>
+     <label>Tipo de item<select data-h="col">${[['','Todos'],['processos','Processos'],['contratos','Contratos'],['tarefas','Tarefas'],['agenda','Agenda'],['parcerias','Parcerias'],['pessoas','Equipe'],['config','Configurações'],['sistema','Sistema']].map(([k,n])=>`<option value="${k}" ${(S.hist?.f?.col||'')===k?'selected':''}>${n}</option>`).join('')}</select></label>
+     <label>De<input type="date" data-h="de" value="${esc(S.hist?.f?.de||'')}"></label>
+     <label>Até<input type="date" data-h="ate" value="${esc(S.hist?.f?.ate||'')}"></label>
+     <label>Texto<input type="search" data-h="texto" value="${esc(S.hist?.f?.texto||'')}" placeholder="Ex.: PROJUR"></label>
+    </div>
+    <div class="tbl"><table class="cfgt"><thead><tr><th>Data e hora</th><th>Quem</th><th>O que fez</th><th>Detalhe</th></tr></thead><tbody id="hBody"><tr><td colspan="4" class="muted">Carregando…</td></tr></tbody></table></div>
+    <div style="margin-top:8px;display:flex;gap:8px;align-items:center"><span id="hInfo" class="muted small" style="margin-right:auto"></span><button class="btn sm" type="button" id="hMais" hidden>Carregar mais</button></div></section>
 
   </div>`;
   // colunas
@@ -1371,6 +1392,29 @@ async function vConfig(){
   $('#fset').onsubmit=e=>{e.preventDefault();const s=$('#ns-nome').value.trim().toUpperCase();if(!s)return;
     if(SETORES().some(x=>norm(x)===norm(s)))return $('#setmsg').textContent='Esse setor já está na lista.';
     salvarSetores([...SETORES(),s].sort((a,b)=>a.localeCompare(b,'pt-BR')),`Setor "${s}" adicionado`)};
+  // histórico de atividades
+  S.hist=S.hist||{f:{},itens:[],mais:false};
+  const NOME_COL={processos:'Processo',contratos:'Contrato',tarefas:'Tarefa',agenda:'Evento',parcerias:'Parceria',pessoas:'Equipe',config:'Configuração',sistema:'Sistema',metas:'Meta'};
+  const abrirItem=(c,id)=>({processos:abrirFicha,contratos:abrirContrato,tarefas:abrirTarefa,agenda:abrirEvento,parcerias:abrirParceria,pessoas:abrirPessoa})[c];
+  const qs=extra=>{const f=S.hist.f,u=new URLSearchParams();for(const k of ['email','col','de','ate','texto'])if(f[k])u.set(k,f[k]);for(const [k,v] of Object.entries(extra||{}))u.set(k,v);return '/eventos?'+u};
+  const desenhaHist=()=>{const H=S.hist;$('#hBody').innerHTML=H.itens.map(e=>{const ab=abrirItem(e.col,e.doc),existe=MAPAS[e.col]?.has(e.doc);
+      return `<tr><td class="sei" style="white-space:nowrap">${new Date(e.em).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}</td><td>${esc(quem(e.email))}</td>
+       <td>${esc(TIPO_EV[e.tipo]||e.tipo)}<br><span class="muted small">${esc(NOME_COL[e.col]||e.col||'')}</span></td>
+       <td>${esc(e.texto||'')}${ab&&existe?` <a href="#" class="small" data-hab="${esc(e.col)}|${esc(e.doc)}">abrir</a>`:''}</td></tr>`}).join('')||'<tr><td colspan="4" class="muted">Nenhuma atividade com esses filtros.</td></tr>';
+    $('#hInfo').textContent=`${H.itens.length} atividade(s) mostradas${H.mais?' · há mais':''}`;$('#hMais').hidden=!H.mais};
+  const carregaHist=async mais=>{try{const r=await API('GET',qs(mais&&S.hist.itens.length?{antes:S.hist.itens.at(-1).id}:{}));
+      S.hist.itens=mais?[...S.hist.itens,...r.itens]:r.itens;S.hist.mais=r.mais;desenhaHist()}catch{$('#hBody').innerHTML='<tr><td colspan="4" class="muted">Não foi possível carregar o histórico.</td></tr>'}};
+  carregaHist(false);let hT=0;
+  $('#hFiltros').oninput=e=>{const k=e.target.dataset.h;if(!k)return;S.hist.f[k]=e.target.value;clearTimeout(hT);hT=setTimeout(()=>carregaHist(false),300)};
+  $('#hMais').onclick=()=>carregaHist(true);
+  $('#hBody').onclick=e=>{const a=e.target.closest('[data-hab]');if(!a)return;e.preventDefault();const [c,id]=a.dataset.hab.split('|');abrirItem(c,id)(id)};
+  $('#hXls').onclick=async()=>{const b=$('#hXls');b.disabled=true;try{const r=await API('GET',qs({limite:2000}));const X=await loadExcel();
+      const wb=new X.Workbook();wb.creator='Lenio Goularte';const ws=wb.addWorksheet('Histórico',{views:[{state:'frozen',ySplit:1}]});
+      ws.columns=[['Data e hora',18],['Quem',26],['E-mail',30],['O que fez',36],['Tipo de item',14],['Detalhe',70]].map(([h,w])=>({header:h,width:w}));
+      r.itens.forEach(e=>ws.addRow([new Date(Date.parse(e.em)-new Date(e.em).getTimezoneOffset()*6e4),quem(e.email),e.email,TIPO_EV[e.tipo]||e.tipo,NOME_COL[e.col]||e.col,e.texto||'']));
+      ws.eachRow((row,i)=>row.eachCell({includeEmpty:true},c=>{c.font={name:'Palatino Linotype',size:10,bold:i===1,color:i===1?{argb:'FFFFFFFF'}:undefined};c.alignment={vertical:'top',wrapText:true};
+        if(i===1)c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF132717'}};if(c.value instanceof Date)c.numFmt='dd/mm/yyyy hh:mm'}));
+      baixar(`selic-15-historico-${isoOf(new Date())}.xlsx`,new Blob([await wb.xlsx.writeBuffer()]));toast(`Histórico exportado (${r.itens.length} atividades)`)}catch{note('Não foi possível exportar o histórico.')}finally{b.disabled=false}};
   // parâmetros
   $('#fparam').onsubmit=async e=>{e.preventDefault();const j=Math.max(30,Math.min(365,+$('#pr-janela').value||120));
     const ant=copia(S.config.get('parametros')||{});delete ant.id;
@@ -1660,6 +1704,37 @@ async function novaTarefa(proc){
 }
 $('#novoProc').onclick=()=>{if(!S.write)return note('Sem permissão para editar.');abrirFicha(null,NOVO_PROC())};
 $('#xlsTudo').onclick=()=>exportar(true);
+/* ---------- busca geral ---------- */
+const FONTES_BUSCA=[
+ ['Processos',()=>S.proc,x=>[x.objeto,x.sei,x.setor,x.obs,x.tipo,(x.equipe||[]).map(e=>e.nome).join(' ')],x=>x.objeto,x=>[x.sei||'sem SEI',FNOME[faseDe(x)]].join(' · '),x=>abrirFicha(x.id)],
+ ['Contratos',()=>S.contr,x=>[x.objeto,x.empresa,x.sei,x.situacao],x=>x.objeto,x=>[x.empresa||'empresa a definir',x.continuidade,x.indeterminado?'prazo indeterminado':x.vigencia?'até '+br(x.vigencia):''].filter(Boolean).join(' · '),x=>abrirContrato(x.id)],
+ ['Tarefas',()=>S.tar,x=>[x.titulo,x.acao,x.notas,x.responsavel,x.sei],x=>x.titulo,x=>[x.responsavel||'sem responsável',x.prazo?'prazo '+br(x.prazo):'',x.status==='andamento'?'':'concluída'].filter(Boolean).join(' · '),x=>abrirTarefa(x.id)],
+ ['Parcerias',()=>S.parcerias,x=>[x.nome,x.cnpj,x.objeto,x.sei,x.contato],x=>x.nome,x=>[x.tipo,x.situacao].filter(Boolean).join(' · '),x=>abrirParceria(x.id)],
+ ['Agenda',()=>S.agenda,x=>[x.titulo,x.notas,x.tipo],x=>x.titulo,x=>[br(x.data),x.hora,x.tipo].filter(Boolean).join(' · '),x=>abrirEvento(x.id)]];
+function buscaGeral(){
+  if(document.querySelector('.busca-g'))return;
+  const d=document.createElement('div');d.className='confirma busca-g';
+  d.innerHTML=`<div class="busca-box" role="dialog" aria-modal="true" aria-label="Buscar em todo o sistema"><input id="bgq" type="search" placeholder="Buscar processo, contrato, tarefa, parceria ou evento…" autocomplete="off">
+    <div id="bgr" class="bg-res"><p class="muted small">Digite pelo menos 2 letras. Dica: vale objeto, número SEI, empresa, pessoa, setor…</p></div>
+    <p class="muted small bg-dica">Enter abre o primeiro resultado · Esc fecha</p></div>`;
+  document.body.appendChild(d);let lista=[];
+  const fechar=()=>{d.remove();document.removeEventListener('keydown',kd,true)};
+  const kd=e=>{if(e.key==='Escape'){e.stopImmediatePropagation();fechar()}};document.addEventListener('keydown',kd,true);
+  d.onclick=e=>{if(e.target===d)return fechar();const a=e.target.closest('[data-i]');if(a){fechar();lista[+a.dataset.i]()}};
+  const q=d.querySelector('#bgq');q.focus();
+  q.oninput=()=>{const termos=norm(q.value).split(/\s+/).filter(Boolean);lista=[];
+    if(q.value.trim().length<2){d.querySelector('#bgr').innerHTML='<p class="muted small">Digite pelo menos 2 letras.</p>';return}
+    let h='';for(const [nome,mapa,campos,tit,sub,abrir] of FONTES_BUSCA){
+      const ach=[...mapa().values()].filter(x=>{const s=norm(campos(x).join(' '));return termos.every(t=>s.includes(t))});
+      if(!ach.length)continue;
+      h+=`<h4>${nome} <span class="muted">${ach.length}</span></h4>`+ach.slice(0,8).map(x=>{lista.push(()=>abrir(x));return `<button type="button" class="bg-item" data-i="${lista.length-1}"><b>${esc(tit(x)||'(sem título)')}</b><small>${esc(sub(x))}</small></button>`}).join('')
+        +(ach.length>8?`<p class="muted small">+${ach.length-8} ${nome.toLowerCase()}. Refine a busca.</p>`:'')}
+    d.querySelector('#bgr').innerHTML=h||'<p class="muted">Nada encontrado.</p>'};
+  q.onkeydown=e=>{if(e.key==='Enter'&&lista[0]){e.preventDefault();fechar();lista[0]()}};
+}
+$('#buscaG').onclick=buscaGeral;
+addEventListener('keydown',e=>{if(document.body.classList.contains('espera'))return;const tag=(e.target.tagName||'').toLowerCase(),digitando=tag==='input'||tag==='textarea'||tag==='select'||e.target.isContentEditable;
+  if((e.key==='k'&&(e.ctrlKey||e.metaKey))||(e.key==='/'&&!digitando)){e.preventDefault();buscaGeral()}});
 $('#attn').onclick=e=>{const b=e.target.closest('[data-go]');if(!b)return;const g=b.dataset.go;
   if(g==='pend'){S.pend=true;S.q='';if(location.hash!=='#quadro')location.hash='#quadro';else vQuadro()}else location.hash='#'+g};
 boot();

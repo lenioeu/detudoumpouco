@@ -107,6 +107,11 @@ Identidade visual conforme o manual de marca do Sistema COFFITO/CREFITOs: verdes
 - Abas, em ordem: Painel · Fluxo de processos · Tarefas da equipe · Contratos · Linha do tempo · Calendário · Gestores e fiscais · Parcerias · Painel do PCA · Indicadores · Como usar? · Tabela · Configurações (só administradores).
 - Dados: 113 processos (inclui `correios-2021`, criado para vincular o contrato antigo dos Correios), 27 contratos, todos vinculados a processo e com estado "Em execução", e 29 tarefas.
 
+### Feito em 02/12/2026
+- Busca geral no topo (botão "Buscar", Ctrl+K ou /): processos, contratos, tarefas, parcerias e agenda.
+- Histórico de atividades completo em Configurações (só administradores), com filtros e exportação para Excel. Rota `/api/eventos`.
+- Prévias (ainda não implementadas): Minha mesa, Próximo passo e Responsável pelo processo.
+
 ### Regras e decisões já tomadas
 - Todo contrato pertence a um processo, o que o servidor confere. O contrato nasce sozinho quando o processo entra numa coluna de etapa "Em execução".
 - Estado do contrato: Em execução, Suspenso ou Finalizado, com "Data do estado". Prazo indeterminado é aceito. Finalizados e suspensos não geram alerta de vencimento.
@@ -130,7 +135,7 @@ Identidade visual conforme o manual de marca do Sistema COFFITO/CREFITOs: verdes
 5. Valores financeiros (estimado, contratado, dotação), data de início e aditivos dos contratos.
 6. Tutorial de primeiro acesso. Faltam decisões: mini-teste, perfis gestor/fiscal e combinados do setor.
 7. Padronizar as exclusões de agenda, parcerias e equipe na janela "Tem certeza?".
-8. Responsável da SELIC por processo, link para o SEI, busca geral, histórico completo para o administrador, pauta semanal, tarefas automáticas de renovação e instalação como aplicativo.
+8. Responsável da SELIC por processo (prévia feita), link para o SEI, pauta semanal, tarefas automáticas de renovação e instalação como aplicativo.
 9. Ajustes de dados que dependem do setor:
    - marcar como Finalizado os seguros vencidos substituídos pelo emergencial;
    - marcar "prazo indeterminado" onde couber (ex.: energia elétrica);
