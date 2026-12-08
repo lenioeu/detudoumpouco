@@ -5,6 +5,8 @@ import { NovaPasta } from './views/NovaPasta.jsx';
 import { Pasta } from './views/Pasta.jsx';
 import { Ajustes } from './views/Ajustes.jsx';
 import { Biblioteca } from './views/Biblioteca.jsx';
+import { Sessao } from './views/Sessao.jsx';
+import { FimSessao } from './views/FimSessao.jsx';
 
 // O leitor (PDF.js) só é baixado quando aberto.
 const Leitor = lazy(() => import('./views/Leitor.jsx').then((m) => ({ default: m.Leitor })));
@@ -24,6 +26,8 @@ function View({ path, query }) {
     );
   }
   if (path === '/ajustes') return <Ajustes />;
+  m = path.match(/^\/sessao\/([\w-]+)\/fim$/);
+  if (m) return <FimSessao id={m[1]} />;
   return (
     <section class="card">
       <h1>Página não encontrada</h1>
@@ -42,6 +46,14 @@ export function App() {
   const { path, query } = useRoute();
   const tab = path.startsWith('/pdfs') ? 'pdfs' : path === '/ajustes' ? 'ajustes' : 'painel';
   const reader = /^\/pdfs\/[\w-]+$/.test(path);
+  // Modo foco: tela cheia, sem a navegação do app.
+  if (path === '/sessao') {
+    return (
+      <main id="conteudo" tabIndex={-1} class="focus-main">
+        <Sessao />
+      </main>
+    );
+  }
   return (
     <>
       <a class="skip" href="#conteudo" onClick={(e) => { e.preventDefault(); document.getElementById('conteudo')?.focus(); }}>

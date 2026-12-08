@@ -9,7 +9,8 @@
     "preview": "npm run build && vite preview",
     "deploy": "npm run build && wrangler deploy",
     "db:migrate:local": "wrangler d1 migrations apply rumo-db --local",
-    "db:migrate:remote": "wrangler d1 migrations apply rumo-db --remote"
+    "db:migrate:remote": "wrangler d1 migrations apply rumo-db --remote",
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",

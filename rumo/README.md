@@ -17,6 +17,7 @@ npm install
 cp .dev.vars.example .dev.vars   # defina DEV_USER_EMAIL
 npm run db:migrate:local
 npm run dev                      # Vite em :5173 (proxy /api → wrangler dev em :8787)
+npm test                         # testes do montador de sessões
 ```
 
 Sem `ACCESS_AUD` configurado, a API usa `DEV_USER_EMAIL` como usuário. Se nenhum dos dois existir, responde 401.
@@ -60,6 +61,13 @@ A API verifica o JWT `Cf-Access-Jwt-Assertion` (assinatura, emissor e audiência
 | GET | `/api/documents/:id/file` | o PDF (do R2) |
 | GET/POST | `/api/documents/:id/annotations` | marcações do PDF / cria destaque ou anotação (`page`, `rects` 0..1, `quote`, `color`) |
 | PATCH/DELETE | `/api/annotations/:id` | muda cor, texto, assunto / apaga |
+| GET | `/api/sessions/suggest?today=&since=` | pasta sugerida e motivo |
+| GET | `/api/sessions/preview?folder_id=&minutes=` | prévia do plano |
+| GET/POST | `/api/sessions/active`, `/api/sessions` | sessão em andamento / começa (`folder_id`, `available_minutes`) |
+| GET | `/api/sessions/:id` | estado para o modo foco (plano, tempos por etapa, entrada aberta) |
+| POST | `/api/sessions/:id/next` | próxima etapa (`ended_early`, `choice`, `material_done`, `resume_page`) |
+| POST | `/api/sessions/:id/pause` · `/resume` · `/extend` · `/finish` | pausa, retoma, +10 min, encerra |
+| GET | `/api/sessions/:id/summary` | linha do tempo, foco líquido, materiais |
 
 Os materiais trazem `est_display_seconds = est_seconds × pace_factor`.
 
@@ -77,7 +85,11 @@ coordenadas relativas (0..1), então acompanham qualquer zoom.
 - [x] 3. Leitor de PDF: upload ao R2 (valida assinatura `%PDF-`), PDF.js com camada de texto, destaques em 3 cores e anotações
   persistidos (página + retângulos normalizados), painel “Neste PDF” com filtros e volta ao trecho em 1 clique,
   material da fila abre o PDF na página certa. Flashcard e Insight da IA entram na barra de seleção na etapa 5.
-- [ ] 4. Sessão guiada
+- [x] 4. Sessão guiada: check-in com tempo da rotina e pasta sugerida (com motivo e prévia do plano), montagem automática
+  (`worker/lib/planner.js`, com testes), modo foco com cronômetro de etapa/bloco/sessão, pausa, alarme ao fim da etapa,
+  Terminei antes (Consolidar / adiantar / próximo da fila / 3 questões rápidas), +10 min e Parar aqui (salva a página e volta
+  o material ao topo da fila), PDF embutido na etapa de teoria, fim de sessão com linha do tempo e foco líquido.
+  Fator de ritmo recalibrado a cada material concluído (média dos últimos 10, a partir de 3).
 - [ ] 5. Flashcards e revisão
 - [ ] 6. Questões e caderno de erros
 - [ ] 7. Fim da sessão e painel

@@ -5,6 +5,7 @@ import me from './routes/me.js';
 import folders from './routes/folders.js';
 import materials from './routes/materials.js';
 import documents, { annotations } from './routes/documents.js';
+import sessions from './routes/sessions.js';
 
 const app = new Hono();
 const api = new Hono();
@@ -17,6 +18,7 @@ api.route('/folders', folders);
 api.route('/materials', materials);
 api.route('/documents', documents);
 api.route('/annotations', annotations);
+api.route('/sessions', sessions);
 
 api.get('/subjects', async (c) => {
   const { results } = await c.env.DB.prepare(

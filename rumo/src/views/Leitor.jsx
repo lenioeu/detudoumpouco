@@ -29,7 +29,9 @@ function place(anchor, width = 300) {
     : { left: `${x}px`, top: `${below}px`, width: `${width}px` };
 }
 
-export function Leitor({ id, query }) {
+export function Leitor({ id, query, embedded = false, onPage }) {
+  const onPageRef = useRef(onPage);
+  onPageRef.current = onPage;
   const containerRef = useRef(null);
   const viewerRef = useRef(null);
   const engine = useRef(null);
@@ -138,6 +140,7 @@ export function Leitor({ id, query }) {
 
       eventBus.on('pagerendered', ({ pageNumber }) => paint(pageNumber));
       eventBus.on('pagechanging', ({ pageNumber }) => {
+        onPageRef.current?.(pageNumber);
         setPage(pageNumber);
         setPageInput(String(pageNumber));
       });
@@ -150,6 +153,7 @@ export function Leitor({ id, query }) {
         requestAnimationFrame(() => {
           if (target) jumpTo(target, false);
           else if (startPage > 1) viewer.currentPageNumber = Math.min(startPage, viewer.pagesCount);
+          onPageRef.current?.(viewer.currentPageNumber);
           setReady(true);
         });
       });
@@ -313,9 +317,9 @@ export function Leitor({ id, query }) {
   const popAnn = popover && anns.find((a) => a.id === popover.id);
 
   return (
-    <div class="reader">
+    <div class={`reader${embedded ? ' embedded' : ''}`}>
       <div class="reader-bar" role="toolbar" aria-label="Leitor de PDF">
-        <a class="btn ghost" href={back}>← Voltar</a>
+        {!embedded && <a class="btn ghost" href={back}>← Voltar</a>}
         <div class="reader-title grow">
           <strong>{doc?.title || 'Carregando…'}</strong>
           {material && (

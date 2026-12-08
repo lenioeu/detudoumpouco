@@ -1,4 +1,5 @@
 import { useResource, Loading } from '../components/ui.jsx';
+import { CheckIn } from '../components/CheckIn.jsx';
 import { daysUntil, fmtDate, fmtDur, STATUS_LABEL } from '../format.js';
 
 function Countdown({ date }) {
@@ -20,10 +21,11 @@ export function Painel() {
       <div class="page-head">
         <div>
           <h1>Painel</h1>
-          <p class="muted">Escolha a pasta do dia. O check-in de tempo e o botão Começar chegam na etapa da sessão guiada.</p>
         </div>
         <a class="btn primary" href="#/pastas/nova">Nova pasta</a>
       </div>
+
+      {folders && folders.length > 0 && <CheckIn folders={folders} />}
 
       {!folders ? (
         <Loading error={error} />
