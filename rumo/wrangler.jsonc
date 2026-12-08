@@ -13,7 +13,7 @@
     {
       "binding": "DB",
       "database_name": "rumo-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "61057350-8c10-4453-987c-ab78c6f7c24a",
       "migrations_dir": "migrations"
     }
   ],
