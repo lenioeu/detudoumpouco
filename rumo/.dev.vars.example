@@ -1,0 +1,5 @@
+# Copie para .dev.vars (não versionado). Só vale no ambiente local:
+# sem ACCESS_AUD configurado, a API usa este e-mail como usuário.
+DEV_USER_EMAIL=voce@example.com
+# Chave da Anthropic (usada a partir da etapa 5). Em produção: wrangler secret put ANTHROPIC_API_KEY
+ANTHROPIC_API_KEY=

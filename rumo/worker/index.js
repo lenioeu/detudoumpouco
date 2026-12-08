@@ -1,0 +1,35 @@
+import { Hono } from 'hono';
+import { requireUser } from './lib/auth.js';
+import { ApiError } from './lib/http.js';
+import me from './routes/me.js';
+import folders from './routes/folders.js';
+import materials from './routes/materials.js';
+
+const app = new Hono();
+const api = new Hono();
+
+api.get('/health', (c) => c.json({ ok: true }));
+
+api.use('*', requireUser);
+api.route('/me', me);
+api.route('/folders', folders);
+api.route('/materials', materials);
+
+api.get('/subjects', async (c) => {
+  const { results } = await c.env.DB.prepare(
+    'SELECT id, discipline, name FROM subjects WHERE user_id = ? ORDER BY discipline COLLATE NOCASE, name COLLATE NOCASE'
+  ).bind(c.get('user').id).all();
+  return c.json(results);
+});
+
+api.notFound((c) => c.json({ error: 'rota não encontrada' }, 404));
+
+app.route('/api', api);
+
+app.onError((err, c) => {
+  if (err instanceof ApiError) return c.json({ error: err.message }, err.status);
+  console.error(err);
+  return c.json({ error: 'erro interno' }, 500);
+});
+
+export default app;
