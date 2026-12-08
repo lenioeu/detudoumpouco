@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { loadViewer } from '../pdf/pdfjs.js';
 import { hitTest, pointInPage, readSelection } from '../pdf/geometry.js';
 import { ErrorMsg } from '../components/ui.jsx';
+import { FlashcardEditor } from '../components/FlashcardEditor.jsx';
 
 export const COLORS = [
   ['importante', 'Importante'],
@@ -16,7 +17,9 @@ const FILTERS = [
   ['highlight', 'Destaques'],
   ['note', 'Anotações'],
   ['insight', 'Insights'],
+  ['flashcards', 'Com flashcard'],
 ];
+const matchKind = (a, k) => k === 'all' || (k === 'flashcards' ? a.flashcard_count > 0 : a.kind === k);
 
 const byPage = (a, b) => a.page - b.page || (a.rects[0]?.y ?? 0) - (b.rects[0]?.y ?? 0);
 
@@ -48,6 +51,8 @@ export function Leitor({ id, query, embedded = false, onPage }) {
   const [scale, setScale] = useState(1);
   const [selection, setSelection] = useState(null);
   const [noteDraft, setNoteDraft] = useState(null);
+  const [cardDraft, setCardDraft] = useState(null); // { quote, anchor, annotationId?, sel? }
+  const [insightBusy, setInsightBusy] = useState(false);
   const [popover, setPopover] = useState(null);
   const [panelOpen, setPanelOpen] = useState(() => innerWidth > 960);
   const [filter, setFilter] = useState('all');
@@ -203,12 +208,13 @@ export function Leitor({ id, query, embedded = false, onPage }) {
     const onKey = (e) => {
       if (e.key !== 'Escape') return;
       if (popover) setPopover(null);
+      else if (cardDraft) setCardDraft(null);
       else if (noteDraft) setNoteDraft(null);
       else if (selection) { getSelection().removeAllRanges(); setSelection(null); }
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [popover, noteDraft, selection]);
+  }, [popover, noteDraft, cardDraft, selection]);
 
   async function create(kind, color, text, source = selection) {
     if (!source) return;
@@ -228,8 +234,47 @@ export function Leitor({ id, query, embedded = false, onPage }) {
       setSelection(null);
       setNoteDraft(null);
       setStatus(`${KIND_LABEL[kind]} criado na página ${a.page}.`);
+      return a;
     } catch (err) {
       setError(err);
+      throw err;
+    }
+  }
+
+  // Flashcard a partir da seleção (cria um destaque como origem ao salvar) ou de uma marcação existente.
+  function startCard(fromSel, ann) {
+    if (ann) {
+      setPopover(null);
+      setCardDraft({ quote: ann.quote || ann.body || '', anchor: screenPoint(ann), annotationId: ann.id, subjectId: ann.subject_id });
+    } else if (fromSel) {
+      setCardDraft({ quote: fromSel.quote, anchor: fromSel.anchor, sel: fromSel, subjectId: material?.subject_id || null });
+    }
+  }
+
+  function cardSaved(card, annId) {
+    setAnns((prev) => prev.map((x) => (x.id === annId ? { ...x, flashcard_count: (x.flashcard_count || 0) + 1 } : x)));
+    setCardDraft(null);
+    setStatus('Flashcard salvo. Primeira revisão amanhã.');
+  }
+
+  // Insight da IA sobre a seleção: vira marcação "insight" (source = ai), editável.
+  async function makeInsight() {
+    const sel = selection;
+    if (!sel) return;
+    setInsightBusy(true);
+    setError(null);
+    try {
+      const a = await api.post(`/documents/${id}/insights`, {
+        page: sel.page, rects: sel.rects, quote: sel.quote, subject_id: material?.subject_id || null,
+      });
+      setAnns((prev) => [...prev, a].sort(byPage));
+      getSelection().removeAllRanges();
+      setSelection(null);
+      setPopover({ id: a.id, anchor: sel.anchor });
+    } catch (err) {
+      setError(err);
+    } finally {
+      setInsightBusy(false);
     }
   }
 
@@ -311,9 +356,7 @@ export function Leitor({ id, query, embedded = false, onPage }) {
   // ---------- render ----------
 
   const back = material ? `#/pastas/${material.folder_id}` : '#/pdfs';
-  const shown = anns.filter(
-    (a) => (filter === 'all' || a.kind === filter) && (colorFilter === 'all' || a.color === colorFilter)
-  );
+  const shown = anns.filter((a) => matchKind(a, filter) && (colorFilter === 'all' || a.color === colorFilter));
   const popAnn = popover && anns.find((a) => a.id === popover.id);
 
   return (
@@ -369,7 +412,7 @@ export function Leitor({ id, query, embedded = false, onPage }) {
               {FILTERS.map(([k, label]) => (
                 <button class="chip" aria-pressed={filter === k} onClick={() => setFilter(k)}>
                   {label}
-                  <span class="chip-n">{k === 'all' ? anns.length : anns.filter((a) => a.kind === k).length}</span>
+                  <span class="chip-n">{anns.filter((a) => matchKind(a, k)).length}</span>
                 </button>
               ))}
             </div>
@@ -395,6 +438,7 @@ export function Leitor({ id, query, embedded = false, onPage }) {
                         p. {a.page} · {KIND_LABEL[a.kind]}
                         {a.color && <> · {COLOR_LABEL[a.color]}</>}
                         {a.source === 'ai' && <span class="badge">IA</span>}
+                        {a.flashcard_count > 0 && <span class="badge">{a.flashcard_count} flashcard{a.flashcard_count > 1 ? 's' : ''}</span>}
                       </span>
                       {a.quote && <span class="ann-quote">“{a.quote.length > 180 ? `${a.quote.slice(0, 180)}…` : a.quote}”</span>}
                       {a.body && <span class="ann-body">{a.body}</span>}
@@ -407,7 +451,7 @@ export function Leitor({ id, query, embedded = false, onPage }) {
         )}
       </div>
 
-      {selection && !noteDraft && (
+      {selection && !noteDraft && !cardDraft && (
         <div class="sel-bar" style={place(selection.anchor, 420)} role="toolbar" aria-label="Ações para o trecho selecionado"
           onMouseDown={(e) => e.preventDefault()}>
           {COLORS.map(([k, label]) => (
@@ -416,7 +460,25 @@ export function Leitor({ id, query, embedded = false, onPage }) {
             </button>
           ))}
           <button class="btn sel-btn" onClick={() => setNoteDraft({ ...selection, text: '' })}>✎ Anotar</button>
+          <button class="btn sel-btn" onClick={() => startCard(selection)}>Flashcard</button>
+          <button class="btn sel-btn" disabled={insightBusy} onClick={makeInsight}>
+            {insightBusy ? 'Gerando…' : 'Insight da IA'}
+          </button>
         </div>
+      )}
+
+      {cardDraft && (
+        <FlashcardEditor
+          key={cardDraft.annotationId || cardDraft.quote}
+          className="popover"
+          style={place(cardDraft.anchor, 380)}
+          quote={cardDraft.quote}
+          subjectId={cardDraft.subjectId}
+          annotationId={cardDraft.annotationId}
+          ensureAnnotation={cardDraft.sel ? async () => (await create('highlight', 'importante', null, cardDraft.sel)).id : undefined}
+          onSaved={cardSaved}
+          onCancel={() => setCardDraft(null)}
+        />
       )}
 
       {noteDraft && (
@@ -436,6 +498,7 @@ export function Leitor({ id, query, embedded = false, onPage }) {
           onClose={() => setPopover(null)}
           onUpdate={update}
           onDelete={remove}
+          onCard={(a) => startCard(null, a)}
         />
       )}
     </div>
@@ -476,7 +539,7 @@ function ColorPicker({ value, onChange }) {
   );
 }
 
-function AnnotationPopover({ ann, anchor, onClose, onUpdate, onDelete }) {
+function AnnotationPopover({ ann, anchor, onClose, onUpdate, onDelete, onCard }) {
   const [text, setText] = useState(ann.body || '');
   const first = useRef(null);
   useEffect(() => first.current?.focus(), []);
@@ -493,7 +556,7 @@ function AnnotationPopover({ ann, anchor, onClose, onUpdate, onDelete }) {
   return (
     <form class="popover" style={place(anchor, 340)} role="dialog" aria-label={`${KIND_LABEL[ann.kind]} da página ${ann.page}`} onSubmit={save}>
       <div class="popover-head">
-        <strong class="small">{KIND_LABEL[ann.kind]} · p. {ann.page}</strong>
+        <strong class="small">{KIND_LABEL[ann.kind]} · p. {ann.page}{ann.source === 'ai' && <span class="badge">IA</span>}</strong>
         <button type="button" ref={first} class="btn icon ghost" onClick={onClose} aria-label="Fechar">×</button>
       </div>
       {ann.quote && <p class="ann-quote small">“{ann.quote.length > 200 ? `${ann.quote.slice(0, 200)}…` : ann.quote}”</p>}
@@ -505,6 +568,9 @@ function AnnotationPopover({ ann, anchor, onClose, onUpdate, onDelete }) {
       </label>
       <div class="actions">
         <button type="button" class="btn ghost danger" onClick={() => onDelete(ann)}>Apagar</button>
+        <button type="button" class="btn" onClick={() => onCard(ann)}>
+          {ann.flashcard_count > 0 ? `Outro flashcard (${ann.flashcard_count})` : 'Criar flashcard'}
+        </button>
         <button type="submit" class="btn primary" disabled={!dirty}>Salvar texto</button>
       </div>
     </form>

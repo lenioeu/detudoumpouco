@@ -9,6 +9,8 @@ const sessions = new Hono();
 const nowIso = () => new Date().toISOString();
 const secondsBetween = (a, b) => Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 1000));
 const STUDY_STEPS = ['teoria', 'lei_seca'];
+// datetime('now') do SQLite: 'AAAA-MM-DD HH:MM:SS' (UTC)
+const sqlTime = (iso) => iso.replace('T', ' ').slice(0, 19);
 const OPEN_STATUSES = "('pendente','em_andamento','revisao_rapida')";
 
 // ---------- leitura ----------
@@ -409,7 +411,8 @@ sessions.get('/:id/annotations', async (c) => {
   const s = await ownSession(c, c.req.param('id'));
   const onlySession = c.req.query('scope') === 'session';
   const { results } = await c.env.DB.prepare(
-    `SELECT a.id, a.document_id, a.kind, a.color, a.page, a.quote, a.body, a.created_at, d.title AS document_title
+    `SELECT a.id, a.document_id, a.kind, a.color, a.page, a.quote, a.body, a.created_at, a.subject_id, d.title AS document_title,
+            (SELECT COUNT(*) FROM flashcards f WHERE f.annotation_id = a.id) AS flashcard_count
        FROM annotations a JOIN documents d ON d.id = a.document_id
       WHERE a.user_id = ?
         AND (a.subject_id IN (SELECT subject_id FROM folder_subjects WHERE folder_id = ?)
@@ -458,6 +461,12 @@ sessions.get('/:id/summary', async (c) => {
     completed_materials: completed,
     stopped_materials: stopped,
     pace_factor: c.get('user').pace_factor,
+    flashcards_created: (await c.env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM flashcards WHERE user_id = ? AND created_at >= ? AND created_at <= ?'
+    ).bind(c.get('user').id, sqlTime(s.started_at), sqlTime(end)).first()).n,
+    reviews_done: (await c.env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM time_entries WHERE session_id = ? AND step = 'revisao'`
+    ).bind(s.id).first()).n,
   });
 });
 

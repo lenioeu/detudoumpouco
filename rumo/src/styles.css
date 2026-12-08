@@ -318,3 +318,32 @@ main.focus-main { max-width: none; padding: 0; }
   .timer { align-items: flex-start; }
   .step-card { margin: 1rem; padding: 1.25rem; }
 }
+
+/* ---------- flashcards e revisões ---------- */
+.flashcard-editor { display: flex; flex-direction: column; gap: .6rem; }
+.flashcard-editor:not(.popover) { margin-top: .6rem; padding: .75rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
+.flashcard-editor textarea { resize: vertical; width: 100%; }
+.flashcard-editor .actions { flex-wrap: wrap; }
+.deck { display: flex; flex-direction: column; gap: .75rem; max-width: 46rem; }
+.deck-meta { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.flashcard {
+  min-height: 9rem; padding: 1.25rem; border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface); box-shadow: 0 1px 2px rgb(0 0 0 / .05);
+}
+.deck.compact .flashcard { min-height: 6rem; }
+.fc-front { font-size: 1.15rem; font-weight: 600; margin: 0; white-space: pre-wrap; }
+.fc-back { margin: 1rem 0 0; padding-top: 1rem; border-top: 1px dashed var(--border); white-space: pre-wrap; }
+.deck-actions { flex-wrap: wrap; justify-content: flex-end; }
+.deck-actions .btn.ghost { margin-right: auto; }
+.btn.danger-solid { background: #B91C1C; border-color: #B91C1C; color: #fff; }
+.btn.danger-solid:hover { background: #991B1B; }
+.btn.ok-solid { background: var(--ok); border-color: var(--ok); color: #fff; }
+.btn.ok-solid:hover { background: #14532D; }
+.deck-done { padding: 1rem; border-radius: var(--radius); background: #F0FDF4; color: var(--ok); }
+.reviews-card { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.reviews-card p { margin: 0; }
+.ok-text { color: var(--ok); }
+.link-btn { background: none; border: 0; padding: 0; color: var(--primary); text-decoration: underline; cursor: pointer; font: inherit; }
+.h3 { font-size: 1rem; margin: 1.25rem 0 .5rem; }
+.field.inline { flex-direction: row; align-items: center; gap: .5rem; }
+.step-card .deck { margin-bottom: 1rem; }

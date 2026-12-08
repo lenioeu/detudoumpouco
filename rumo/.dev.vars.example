@@ -3,3 +3,5 @@
 DEV_USER_EMAIL=voce@example.com
 # Chave da Anthropic (usada a partir da etapa 5). Em produção: wrangler secret put ANTHROPIC_API_KEY
 ANTHROPIC_API_KEY=
+# 1 = respostas simuladas da IA (sem chamar a API). Nunca use em produção.
+AI_MOCK=1

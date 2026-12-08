@@ -22,6 +22,18 @@ npm test                         # testes do montador de sessões
 
 Sem `ACCESS_AUD` configurado, a API usa `DEV_USER_EMAIL` como usuário. Se nenhum dos dois existir, responde 401.
 
+### IA (sugestão de flashcard e insights)
+
+As chamadas à IA saem do Worker (`worker/lib/ai.js`), nunca do navegador. Localmente, `AI_MOCK=1` no `.dev.vars`
+devolve respostas simuladas, sem chave. Para usar a IA de verdade, ponha `ANTHROPIC_API_KEY` no `.dev.vars`
+(e tire `AI_MOCK`) ou, em produção:
+
+```bash
+npx wrangler secret put ANTHROPIC_API_KEY
+```
+
+Sem a chave, os botões de IA mostram o erro e o usuário escreve o cartão à mão.
+
 ## Publicar na Cloudflare
 
 ```bash
@@ -67,7 +79,14 @@ A API verifica o JWT `Cf-Access-Jwt-Assertion` (assinatura, emissor e audiência
 | GET | `/api/sessions/:id` | estado para o modo foco (plano, tempos por etapa, entrada aberta) |
 | POST | `/api/sessions/:id/next` | próxima etapa (`ended_early`, `choice`, `material_done`, `resume_page`) |
 | POST | `/api/sessions/:id/pause` · `/resume` · `/extend` · `/finish` | pausa, retoma, +10 min, encerra |
-| GET | `/api/sessions/:id/summary` | linha do tempo, foco líquido, materiais |
+| GET | `/api/sessions/:id/summary` | linha do tempo, foco líquido, materiais, flashcards criados |
+| POST | `/api/ai/flashcard` | sugestão de frente/verso a partir de um trecho (`quote`, `subject_id`) |
+| POST | `/api/documents/:id/insights` | insight da IA sobre a seleção, salvo como marcação `insight` |
+| GET/POST | `/api/flashcards` | lista (filtros `annotation_id`, `subject_id`, `document_id`) / cria e agenda a 1ª revisão |
+| PATCH/DELETE | `/api/flashcards/:id` | edita / apaga |
+| GET | `/api/reviews/due?today=&folder_id=` | revisões vencidas |
+| GET | `/api/reviews/summary?today=` | vencidas, próximos 7 dias, em ciclo |
+| POST | `/api/reviews/:id/answer` | `correct: true/false` → próximo intervalo (1, 7, 30 dias) ou volta amanhã |
 
 Os materiais trazem `est_display_seconds = est_seconds × pace_factor`.
 
@@ -90,7 +109,10 @@ coordenadas relativas (0..1), então acompanham qualquer zoom.
   Terminei antes (Consolidar / adiantar / próximo da fila / 3 questões rápidas), +10 min e Parar aqui (salva a página e volta
   o material ao topo da fila), PDF embutido na etapa de teoria, fim de sessão com linha do tempo e foco líquido.
   Fator de ritmo recalibrado a cada material concluído (média dos últimos 10, a partir de 3).
-- [ ] 5. Flashcards e revisão
+- [x] 5. Flashcards e revisão: no leitor, a seleção vira flashcard (a IA sugere frente e verso, o usuário edita) ou
+  insight da IA; marcações existentes também geram cartões. Revisões em D+1, D+7 e D+30 a partir da criação; erro volta
+  para amanhã e reinicia o ciclo. Página Revisões, cartão no painel, etapa Revisão da sessão com o baralho da pasta e
+  etapa Consolidar com "Gerar flashcard" para os destaques da sessão.
 - [ ] 6. Questões e caderno de erros
 - [ ] 7. Fim da sessão e painel
 - [ ] 8. Reequilíbrio semanal

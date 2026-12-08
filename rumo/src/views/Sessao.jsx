@@ -4,6 +4,8 @@ import { api } from '../api.js';
 import { go } from '../router.js';
 import { ErrorMsg, Loading } from '../components/ui.jsx';
 import { beep, clock } from '../session.js';
+import { ReviewDeck } from '../components/ReviewDeck.jsx';
+import { FlashcardEditor } from '../components/FlashcardEditor.jsx';
 
 const Leitor = lazy(() => import('./Leitor.jsx').then((m) => ({ default: m.Leitor })));
 
@@ -236,9 +238,10 @@ function StepContent({ st, cur, remaining }) {
       return (
         <div class="step-card">
           <h1>Revisão</h1>
-          <p>Releia seus destaques e anotações mais recentes desta pasta antes de avançar.</p>
+          <p>Responda os flashcards vencidos desta pasta (1, 7 e 30 dias). Depois, se sobrar tempo, releia os destaques recentes.</p>
+          <ReviewDeck folderId={st.folder_id} compact />
+          <h2 class="h3">Destaques recentes</h2>
           <RecentAnnotations sessionId={st.id} />
-          <p class="muted small">Revisões espaçadas de flashcards e erros (1, 7 e 30 dias) entram aqui na próxima etapa do app.</p>
         </div>
       );
     case 'teoria':
@@ -286,9 +289,8 @@ function StepContent({ st, cur, remaining }) {
       return (
         <div class="step-card">
           <h1>Consolidar</h1>
-          <p>Use o saldo para fixar o que acabou de estudar: releia os destaques desta sessão e transforme os mais importantes em perguntas.</p>
-          <RecentAnnotations sessionId={st.id} scope="session" />
-          <p class="muted small">A criação de flashcards a partir dos destaques entra na próxima etapa do app.</p>
+          <p>Use o saldo para fixar o que acabou de estudar: transforme os destaques mais importantes desta sessão em flashcards.</p>
+          <RecentAnnotations sessionId={st.id} scope="session" cards />
         </div>
       );
     default:
@@ -296,8 +298,9 @@ function StepContent({ st, cur, remaining }) {
   }
 }
 
-function RecentAnnotations({ sessionId, scope }) {
+function RecentAnnotations({ sessionId, scope, cards = false }) {
   const [list, setList] = useState(null);
+  const [editing, setEditing] = useState(null);
   useEffect(() => {
     api.get(`/sessions/${sessionId}/annotations${scope ? `?scope=${scope}` : ''}`).then(setList, () => setList([]));
   }, [sessionId, scope]);
@@ -314,6 +317,26 @@ function RecentAnnotations({ sessionId, scope }) {
             <a class="small" href={`#/pdfs/${a.document_id}?a=${a.id}`} target="_blank" rel="noopener">
               {a.document_title}, p. {a.page} ↗
             </a>
+            {cards && editing !== a.id && (
+              a.flashcard_count > 0 ? (
+                <p class="small ok-text">✓ {a.flashcard_count} flashcard{a.flashcard_count > 1 ? 's' : ''}{' '}
+                  <button class="link-btn" onClick={() => setEditing(a.id)}>criar outro</button></p>
+              ) : (
+                <p><button class="btn" onClick={() => setEditing(a.id)}>Gerar flashcard</button></p>
+              )
+            )}
+            {editing === a.id && (
+              <FlashcardEditor
+                quote={a.quote || a.body || ''}
+                subjectId={a.subject_id}
+                annotationId={a.id}
+                onCancel={() => setEditing(null)}
+                onSaved={() => {
+                  setList((l) => l.map((x) => (x.id === a.id ? { ...x, flashcard_count: (x.flashcard_count || 0) + 1 } : x)));
+                  setEditing(null);
+                }}
+              />
+            )}
           </div>
         </li>
       ))}

@@ -64,7 +64,12 @@ export function FimSessao({ id }) {
 
       <section class="card">
         <h2>Próximos passos</h2>
-        <p class="muted">Acerto por assunto e revisões agendadas aparecem aqui quando as etapas de questões e revisão espaçada estiverem prontas.</p>
+        {s.flashcards_created > 0 ? (
+          <p><strong class="num">{s.flashcards_created}</strong> flashcard(s) criado(s) nesta sessão. Revisões agendadas: a primeira é amanhã, depois em 7 e 30 dias.</p>
+        ) : (
+          <p class="muted">Nenhum flashcard criado nesta sessão. Na etapa Consolidar, transforme destaques em flashcards para revisá-los em 1, 7 e 30 dias.</p>
+        )}
+        {s.reviews_done > 0 && <p>{s.reviews_done} revisão(ões) respondida(s).</p>}
         <a class="btn" href={`#/pastas/${s.folder_id}`}>Ver a fila da pasta</a>
       </section>
     </>

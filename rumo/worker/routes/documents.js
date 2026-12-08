@@ -1,5 +1,7 @@
 import { Hono } from 'hono';
 import { bad, body, notFound, num, oneOf, str } from '../lib/http.js';
+import { insightFromText } from '../lib/ai.js';
+import { subjectLabel } from './study.js';
 
 // PDFs do usuário no R2 + anotações (destaques e notas) por página.
 
@@ -169,7 +171,8 @@ const rowOut = (a) => ({ ...a, rects: JSON.parse(a.rects) });
 documents.get('/:id/annotations', async (c) => {
   const d = await ownDocument(c, c.req.param('id'));
   const { results } = await c.env.DB.prepare(
-    'SELECT * FROM annotations WHERE document_id = ? ORDER BY page, created_at'
+    `SELECT a.*, (SELECT COUNT(*) FROM flashcards f WHERE f.annotation_id = a.id) AS flashcard_count
+       FROM annotations a WHERE a.document_id = ? ORDER BY a.page, a.created_at`
   ).bind(d.id).all();
   return c.json(results.map(rowOut));
 });
@@ -191,12 +194,32 @@ documents.post('/:id/annotations', async (c) => {
     `INSERT INTO annotations (id, user_id, document_id, subject_id, kind, color, page, rects, quote, body, source)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'user')`
   ).bind(id, c.get('user').id, d.id, subjectId, kind, color, page, JSON.stringify(rects), quote, noteBody).run();
-  const row = await c.env.DB.prepare('SELECT * FROM annotations WHERE id = ?').bind(id).first();
+  const row = await c.env.DB.prepare('SELECT *, 0 AS flashcard_count FROM annotations WHERE id = ?').bind(id).first();
+  return c.json(rowOut(row), 201);
+});
+
+// Insight da IA sobre o trecho: vira marcação do tipo insight (source = ai), editável.
+documents.post('/:id/insights', async (c) => {
+  const d = await ownDocument(c, c.req.param('id'));
+  const b = await body(c);
+  const page = num(b.page, 'page', { required: true, min: 1, max: d.pages || 100000, int: true });
+  const rects = parseRects(b.rects);
+  const quote = str(b.quote, 'quote', { required: true, max: 5000 });
+  const subjectId = await checkSubject(c, b.subject_id);
+  const text = await insightFromText(c.env, { quote, subject: await subjectLabel(c, subjectId) });
+  const id = crypto.randomUUID();
+  await c.env.DB.prepare(
+    `INSERT INTO annotations (id, user_id, document_id, subject_id, kind, color, page, rects, quote, body, source)
+     VALUES (?, ?, ?, ?, 'insight', NULL, ?, ?, ?, ?, 'ai')`
+  ).bind(id, c.get('user').id, d.id, subjectId, page, JSON.stringify(rects), quote, text).run();
+  const row = await c.env.DB.prepare('SELECT *, 0 AS flashcard_count FROM annotations WHERE id = ?').bind(id).first();
   return c.json(rowOut(row), 201);
 });
 
 async function ownAnnotation(c, id) {
-  const a = await c.env.DB.prepare('SELECT * FROM annotations WHERE id = ? AND user_id = ?')
+  const a = await c.env.DB.prepare(
+    'SELECT a.*, (SELECT COUNT(*) FROM flashcards f WHERE f.annotation_id = a.id) AS flashcard_count FROM annotations a WHERE a.id = ? AND a.user_id = ?'
+  )
     .bind(id, c.get('user').id)
     .first();
   if (!a) throw notFound('anotação não encontrada');

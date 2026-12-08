@@ -1,4 +1,5 @@
 import { useResource, Loading } from '../components/ui.jsx';
+import { localDate } from '../session.js';
 import { CheckIn } from '../components/CheckIn.jsx';
 import { daysUntil, fmtDate, fmtDur, STATUS_LABEL } from '../format.js';
 
@@ -10,6 +11,23 @@ function Countdown({ date }) {
     <span class={d <= 30 ? 'urgent' : ''}>
       <strong class="num">{d}</strong> {d === 1 ? 'dia' : 'dias'} até a prova · {fmtDate(date)}
     </span>
+  );
+}
+
+function ReviewsCard() {
+  const [r] = useResource(`/reviews/summary?today=${localDate()}`);
+  if (!r || !r.active) return null;
+  return (
+    <section class="card reviews-card" aria-labelledby="rev-h">
+      <div>
+        <h2 id="rev-h">Revisões</h2>
+        <p>
+          {r.due > 0 ? <><strong class="num">{r.due}</strong> flashcard(s) para revisar hoje</> : 'Nada vencido hoje'}
+          <span class="muted"> · {r.next_7_days} nos próximos 7 dias · {r.active} em ciclo</span>
+        </p>
+      </div>
+      {r.due > 0 && <a class="btn primary" href="#/revisoes">Revisar agora</a>}
+    </section>
   );
 }
 
@@ -26,6 +44,7 @@ export function Painel() {
       </div>
 
       {folders && folders.length > 0 && <CheckIn folders={folders} />}
+      {folders && folders.length > 0 && <ReviewsCard />}
 
       {!folders ? (
         <Loading error={error} />
