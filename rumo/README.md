@@ -40,7 +40,7 @@ npm run deploy
 
 A API verifica o JWT `Cf-Access-Jwt-Assertion` (assinatura, emissor e audiência), não apenas o cabeçalho de e-mail.
 
-## API (etapas 1–2)
+## API
 
 | Método | Rota | O que faz |
 | --- | --- | --- |
@@ -55,14 +55,28 @@ A API verifica o JWT `Cf-Access-Jwt-Assertion` (assinatura, emissor e audiência
 | PUT | `/api/folders/:id/queue` | reordena (`order` com todos os ids) |
 | GET/PATCH/DELETE | `/api/materials/:id` | material (com tempo cronometrado, só sai da fila) |
 | GET | `/api/subjects` | assuntos do usuário |
+| GET/POST | `/api/documents` | lista / upload (corpo = bytes do PDF, `?title=&pages=`) |
+| GET/PATCH/DELETE | `/api/documents/:id` | metadados + materiais vinculados / renomeia / apaga (R2 + marcações) |
+| GET | `/api/documents/:id/file` | o PDF (do R2) |
+| GET/POST | `/api/documents/:id/annotations` | marcações do PDF / cria destaque ou anotação (`page`, `rects` 0..1, `quote`, `color`) |
+| PATCH/DELETE | `/api/annotations/:id` | muda cor, texto, assunto / apaga |
 
 Os materiais trazem `est_display_seconds = est_seconds × pace_factor`.
+
+## Leitor de PDF
+
+`#/pdfs/:id?m=<material>&p=<página>&a=<marcação>` — abre o PDF na página do material (`resume_page` ou `page_start`),
+numa página específica ou direto numa marcação. Selecionar texto mostra a barra **Importante / Dúvida / Cai em prova / Anotar**;
+clicar numa marcação abre a edição (cor, texto, apagar). As marcações são desenhadas por cima da página em
+coordenadas relativas (0..1), então acompanham qualquer zoom.
 
 ## Andamento (ordem do SPEC §8)
 
 - [x] 1. Base: Vite + PWA, Worker Hono, D1, R2 (binding), Access (verificação de JWT). Deploy: ver acima.
 - [x] 2. Pastas e fila: CRUD de pasta, assuntos com peso, materiais com estimativa e ordem.
-- [ ] 3. Leitor de PDF
+- [x] 3. Leitor de PDF: upload ao R2 (valida assinatura `%PDF-`), PDF.js com camada de texto, destaques em 3 cores e anotações
+  persistidos (página + retângulos normalizados), painel “Neste PDF” com filtros e volta ao trecho em 1 clique,
+  material da fila abre o PDF na página certa. Flashcard e Insight da IA entram na barra de seleção na etapa 5.
 - [ ] 4. Sessão guiada
 - [ ] 5. Flashcards e revisão
 - [ ] 6. Questões e caderno de erros

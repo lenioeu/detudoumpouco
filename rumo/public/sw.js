@@ -1,5 +1,5 @@
 // Service worker mínimo: app shell offline. A API nunca é cacheada.
-const CACHE = 'rumo-v1';
+const CACHE = 'rumo-v2';
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon.svg'];
 
 self.addEventListener('install', (e) => {

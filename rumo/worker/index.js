@@ -4,6 +4,7 @@ import { ApiError } from './lib/http.js';
 import me from './routes/me.js';
 import folders from './routes/folders.js';
 import materials from './routes/materials.js';
+import documents, { annotations } from './routes/documents.js';
 
 const app = new Hono();
 const api = new Hono();
@@ -14,6 +15,8 @@ api.use('*', requireUser);
 api.route('/me', me);
 api.route('/folders', folders);
 api.route('/materials', materials);
+api.route('/documents', documents);
+api.route('/annotations', annotations);
 
 api.get('/subjects', async (c) => {
   const { results } = await c.env.DB.prepare(

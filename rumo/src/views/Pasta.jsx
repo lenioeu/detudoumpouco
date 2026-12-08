@@ -169,10 +169,10 @@ function Subjects({ folder, reload }) {
 // ---------- fila de materiais ----------
 
 const emptyMaterial = (subjects) => ({
-  subject_id: subjects[0]?.id || '', kind: 'pdf', title: '', est_minutes: 25, page_start: '', page_end: '', url: '',
+  subject_id: subjects[0]?.id || '', kind: 'pdf', title: '', est_minutes: 25, page_start: '', page_end: '', url: '', document_id: '',
 });
 
-function MaterialForm({ subjects, initial, onSubmit, onCancel, submitLabel }) {
+function MaterialForm({ subjects, documents, initial, onSubmit, onCancel, submitLabel }) {
   const [m, setM] = useState(initial);
   const set = (k) => (e) => setM({ ...m, [k]: e.currentTarget.value });
   const submit = (e) => {
@@ -185,6 +185,7 @@ function MaterialForm({ subjects, initial, onSubmit, onCancel, submitLabel }) {
       page_start: m.page_start === '' ? null : Number(m.page_start),
       page_end: m.page_end === '' ? null : Number(m.page_end),
       url: m.url || null,
+      document_id: m.kind === 'pdf' || m.kind === 'lei_seca' ? m.document_id || null : null,
     });
   };
   return (
@@ -207,6 +208,12 @@ function MaterialForm({ subjects, initial, onSubmit, onCancel, submitLabel }) {
       </Field>
       {(m.kind === 'pdf' || m.kind === 'lei_seca') && (
         <>
+          <Field label="Arquivo PDF" hint={documents.length ? null : 'Envie PDFs na aba PDFs.'}>
+            <select value={m.document_id} onChange={set('document_id')}>
+              <option value="">Nenhum</option>
+              {documents.map((d) => <option value={d.id}>{d.title}{d.pages ? ` (${d.pages} p.)` : ''}</option>)}
+            </select>
+          </Field>
           <Field label="Página inicial"><input type="number" min="1" value={m.page_start} onInput={set('page_start')} /></Field>
           <Field label="Página final"><input type="number" min="1" value={m.page_end} onInput={set('page_end')} /></Field>
         </>
@@ -223,6 +230,7 @@ function MaterialForm({ subjects, initial, onSubmit, onCancel, submitLabel }) {
 }
 
 function Queue({ folder, setFolder, reload }) {
+  const [documents] = useResource('/documents');
   const [editing, setEditing] = useState(null);
   const [adding, setAdding] = useState(false);
   const [showDone, setShowDone] = useState(false);
@@ -301,11 +309,12 @@ function Queue({ folder, setFolder, reload }) {
             {editing === m.id ? (
               <MaterialForm
                 subjects={folder.subjects}
+                documents={documents || []}
                 submitLabel="Salvar"
                 initial={{
                   subject_id: m.subject_id, kind: m.kind, title: m.title,
                   est_minutes: Math.round(m.est_seconds / 60),
-                  page_start: m.page_start ?? '', page_end: m.page_end ?? '', url: m.url ?? '',
+                  page_start: m.page_start ?? '', page_end: m.page_end ?? '', url: m.url ?? '', document_id: m.document_id ?? '',
                 }}
                 onSubmit={(d) => update(m, d)}
                 onCancel={() => setEditing(null)}
@@ -326,6 +335,9 @@ function Queue({ folder, setFolder, reload }) {
                   {Object.entries(MATERIAL_STATUS_LABEL).map(([k, v]) => <option value={k}>{v}</option>)}
                 </select>
                 <div class="btn-group">
+                  {m.document_id && (
+                    <a class="btn" href={`#/pdfs/${m.document_id}?m=${m.id}`}>Abrir PDF<span class="sr-only"> de {m.title}</span></a>
+                  )}
                   <button id={`mv-${m.id}-up`} class="btn icon" disabled={i === 0} onClick={() => move(m, -1)} aria-label={`Subir ${m.title}`}>↑</button>
                   <button id={`mv-${m.id}-down`} class="btn icon" disabled={i === visible.length - 1} onClick={() => move(m, 1)} aria-label={`Descer ${m.title}`}>↓</button>
                   <button class="btn ghost" onClick={() => setEditing(m.id)}>Editar<span class="sr-only"> {m.title}</span></button>
@@ -340,7 +352,7 @@ function Queue({ folder, setFolder, reload }) {
       {folder.subjects.length === 0 ? (
         <p class="muted">Cadastre ao menos um assunto para adicionar materiais.</p>
       ) : adding ? (
-        <MaterialForm subjects={folder.subjects} initial={emptyMaterial(folder.subjects)} submitLabel="Adicionar à fila"
+        <MaterialForm subjects={folder.subjects} documents={documents || []} initial={emptyMaterial(folder.subjects)} submitLabel="Adicionar à fila"
           onSubmit={create} onCancel={() => setAdding(false)} />
       ) : (
         <button class="btn primary" onClick={() => { setError(null); setAdding(true); }}>Adicionar material</button>

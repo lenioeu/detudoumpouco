@@ -1,15 +1,26 @@
 import { useEffect, useState } from 'preact/hooks';
 
-// Roteamento por hash: #/ , #/pastas/nova , #/pastas/:id , #/ajustes
+// Roteamento por hash: #/caminho?chave=valor
+function read() {
+  const raw = location.hash.replace(/^#/, '') || '/';
+  const [path, qs = ''] = raw.split('?');
+  return { path: path || '/', query: Object.fromEntries(new URLSearchParams(qs)) };
+}
+
 export function useRoute() {
-  const read = () => (location.hash.replace(/^#/, '') || '/');
-  const [path, setPath] = useState(read);
+  const [route, setRoute] = useState(read);
   useEffect(() => {
-    const on = () => { setPath(read()); window.scrollTo(0, 0); };
+    const on = () => {
+      const next = read();
+      setRoute((prev) => {
+        if (prev.path !== next.path) window.scrollTo(0, 0);
+        return next;
+      });
+    };
     addEventListener('hashchange', on);
     return () => removeEventListener('hashchange', on);
   }, []);
-  return path;
+  return route;
 }
 
 export const go = (path) => { location.hash = path; };
