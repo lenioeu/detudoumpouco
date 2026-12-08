@@ -87,6 +87,14 @@ A API verifica o JWT `Cf-Access-Jwt-Assertion` (assinatura, emissor e audiência
 | GET | `/api/reviews/due?today=&folder_id=` | revisões vencidas |
 | GET | `/api/reviews/summary?today=` | vencidas, próximos 7 dias, em ciclo |
 | POST | `/api/reviews/:id/answer` | `correct: true/false` → próximo intervalo (1, 7, 30 dias) ou volta amanhã |
+| GET/POST | `/api/questions` | banco (filtros `folder_id`, `subject_id`, `document_id`) / cria uma ou várias (`items`) |
+| PATCH/DELETE | `/api/questions/:id` | edita / apaga (com respostas e revisões) |
+| GET | `/api/questions/next?subject_id=&folder_id=&session_id=&count=` | próximas a resolver (sem gabarito) e média de tempo |
+| POST | `/api/questions/generate` | rascunhos da IA a partir do texto de páginas do PDF (`text`, `count`, `subject_id`, `board`) |
+| POST | `/api/questions/:id/answer` | `chosen`, `seconds`, `session_id`, `review_id` → correção; erro agenda revisão em D+1 |
+| PATCH | `/api/questions/answers/:id` | motivo do erro (`nao_sabia`, `confundi`, `atencao`) |
+| GET | `/api/questions/answers/session/:id` | respostas da sessão (etapa Correção) |
+| GET | `/api/errors?folder_id=&subject_id=` | caderno de erros: último erro, motivo, contagens e revisão |
 
 Os materiais trazem `est_display_seconds = est_seconds × pace_factor`.
 
@@ -113,6 +121,10 @@ coordenadas relativas (0..1), então acompanham qualquer zoom.
   insight da IA; marcações existentes também geram cartões. Revisões em D+1, D+7 e D+30 a partir da criação; erro volta
   para amanhã e reinicia o ciclo. Página Revisões, cartão no painel, etapa Revisão da sessão com o baralho da pasta e
   etapa Consolidar com "Gerar flashcard" para os destaques da sessão.
-- [ ] 6. Questões e caderno de erros
+- [x] 6. Questões e caderno de erros: cadastro manual ou geração pela IA a partir de páginas do PDF (o texto é extraído
+  no navegador; o usuário revisa os rascunhos). Etapa Questões com cronômetro da questão e média do usuário, correção
+  imediata e motivo do erro obrigatório; etapa Correção com os erros da sessão. Erros entram na revisão espaçada
+  (a questão volta para ser respondida). Caderno de erros com filtros por pasta, assunto e motivo; acerto por assunto
+  no fim da sessão. Migração `0003_questions.sql`.
 - [ ] 7. Fim da sessão e painel
 - [ ] 8. Reequilíbrio semanal

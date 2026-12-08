@@ -1,5 +1,6 @@
 // Carrega o PDF.js (núcleo + componentes do visualizador) sob demanda.
 import * as pdfjsLib from 'pdfjs-dist';
+export { pdfjsLib };
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;

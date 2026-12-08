@@ -2,10 +2,11 @@ import { lazy, Suspense } from 'preact/compat';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { api } from '../api.js';
 import { go } from '../router.js';
-import { ErrorMsg, Loading } from '../components/ui.jsx';
+import { ErrorMsg, Loading, Modal } from '../components/ui.jsx';
 import { beep, clock } from '../session.js';
 import { ReviewDeck } from '../components/ReviewDeck.jsx';
 import { FlashcardEditor } from '../components/FlashcardEditor.jsx';
+import { QuestionBlock, SessionCorrection } from '../components/Questions.jsx';
 
 const Leitor = lazy(() => import('./Leitor.jsx').then((m) => ({ default: m.Leitor })));
 
@@ -217,6 +218,19 @@ export function Sessao() {
 
 // ---------- conteúdo das etapas sem PDF ----------
 
+// Trecho estudado mais recente da sessão (para gerar questões dele): o último PDF lido até a etapa atual.
+function studiedSource(st) {
+  for (let i = st.current_step; i >= 0; i--) {
+    const m = st.plan[i]?.material;
+    if (m?.document_id) {
+      const from = m.page_start || 1;
+      const to = Math.max(from, m.resume_page || m.page_end || from);
+      return { documentId: m.document_id, from: Math.max(from, to - 9), to };
+    }
+  }
+  return null;
+}
+
 function StepContent({ st, cur, remaining }) {
   const m = cur.material;
   const link = (cur.url || m?.url) && (
@@ -272,17 +286,27 @@ function StepContent({ st, cur, remaining }) {
           <h1>{cur.quick ? '3 questões rápidas' : 'Questões'}</h1>
           <p>
             {cur.quick ? 'Confira se o trecho ficou: resolva 3 questões rápidas sobre ' : 'Resolva questões de '}
-            {subject}. Cronometre-se: o tempo do bloco já está correndo.
+            {subject}. O cronômetro grande é o do bloco; cada questão tem o seu, com a sua média.
           </p>
           {link}
-          <p class="muted small">O banco de questões com correção e caderno de erros entra numa próxima etapa do app.</p>
+          <QuestionBlock
+            sessionId={st.id}
+            folderId={st.folder_id}
+            subjectId={cur.subject_id}
+            subjectName={cur.subject}
+            count={cur.quick ? 3 : 20}
+            board={st.folder_board}
+            source={studiedSource(st)}
+          />
         </div>
       );
     case 'correcao':
       return (
         <div class="step-card">
           <h1>Correção</h1>
-          <p>Corrija as questões do bloco. Para cada erro, anote o motivo: <strong>não sabia</strong>, <strong>confundi</strong> ou <strong>falta de atenção</strong>, e volte ao trecho da teoria correspondente.</p>
+          <p>Revise os erros do bloco. Para cada um, confirme o motivo: <strong>não sabia</strong>, <strong>confundi</strong> ou <strong>falta de atenção</strong>, e volte ao trecho da teoria correspondente.</p>
+          <SessionCorrection sessionId={st.id} />
+          <p class="small muted">Questões resolvidas fora do app? Registre o motivo dos erros no seu caderno; as do app já estão em <a href="#/questoes/erros" target="_blank" rel="noopener">Caderno de erros ↗</a>.</p>
         </div>
       );
     case 'consolidar':
@@ -345,25 +369,6 @@ function RecentAnnotations({ sessionId, scope, cards = false }) {
 }
 
 // ---------- diálogos ----------
-
-function Modal({ title, children, onClose }) {
-  const ref = useRef(null);
-  useEffect(() => {
-    const el = ref.current;
-    el?.querySelector('button, input, select, textarea')?.focus();
-    const onKey = (e) => e.key === 'Escape' && onClose?.();
-    addEventListener('keydown', onKey);
-    return () => removeEventListener('keydown', onKey);
-  }, []);
-  return (
-    <div class="modal-backdrop">
-      <div class="modal" role="dialog" aria-modal="true" aria-label={title} ref={ref}>
-        <h2>{title}</h2>
-        {children}
-      </div>
-    </div>
-  );
-}
 
 function MaterialChoice({ cur, page, value, onChange }) {
   return (

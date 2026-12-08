@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { api } from '../api.js';
 import { loadViewer } from '../pdf/pdfjs.js';
 import { hitTest, pointInPage, readSelection } from '../pdf/geometry.js';
-import { ErrorMsg } from '../components/ui.jsx';
+import { ErrorMsg, Modal } from '../components/ui.jsx';
+import { QuestionGenerator } from '../components/Questions.jsx';
 import { FlashcardEditor } from '../components/FlashcardEditor.jsx';
 
 export const COLORS = [
@@ -53,6 +54,8 @@ export function Leitor({ id, query, embedded = false, onPage }) {
   const [noteDraft, setNoteDraft] = useState(null);
   const [cardDraft, setCardDraft] = useState(null); // { quote, anchor, annotationId?, sel? }
   const [insightBusy, setInsightBusy] = useState(false);
+  const [qGen, setQGen] = useState(false);
+  const [toast, setToast] = useState(null);
   const [popover, setPopover] = useState(null);
   const [panelOpen, setPanelOpen] = useState(() => innerWidth > 960);
   const [filter, setFilter] = useState('all');
@@ -388,6 +391,7 @@ export function Leitor({ id, query, embedded = false, onPage }) {
             Largura
           </button>
         </div>
+        <button class="btn" disabled={!ready} onClick={() => setQGen(true)}>Gerar questões</button>
         <button class="btn" aria-expanded={panelOpen} aria-controls="neste-pdf" onClick={() => setPanelOpen(!panelOpen)}>
           Neste PDF ({anns.length})
         </button>
@@ -395,6 +399,30 @@ export function Leitor({ id, query, embedded = false, onPage }) {
 
       <ErrorMsg error={error} />
       <p class="sr-only" role="status">{status}</p>
+      {qGen && engine.current?.pdf && (
+        <Modal title="Gerar questões com a IA" onClose={() => setQGen(false)}>
+          <QuestionGenerator
+            documentId={id}
+            pdf={engine.current.pdf}
+            numPages={numPages}
+            from={page}
+            to={Math.min(page + 1, numPages)}
+            subjectId={material?.subject_id}
+            onCancel={() => setQGen(false)}
+            onSaved={(list) => {
+              setQGen(false);
+              setStatus(`${list.length} questão(ões) salva(s) no banco.`);
+              setToast(`${list.length} ${list.length === 1 ? 'questão salva' : 'questões salvas'} no banco. Elas aparecem no bloco de questões da sessão.`);
+            }}
+          />
+        </Modal>
+      )}
+      {toast && (
+        <p class="toast" role="status">
+          {toast} <a href="#/questoes">Ver banco</a>
+          <button class="link-btn" onClick={() => setToast(null)} aria-label="Fechar aviso">×</button>
+        </p>
+      )}
 
       <div class="reader-body">
         <div class="viewer-wrap">

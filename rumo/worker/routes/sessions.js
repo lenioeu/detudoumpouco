@@ -17,7 +17,7 @@ const OPEN_STATUSES = "('pendente','em_andamento','revisao_rapida')";
 
 async function ownSession(c, id) {
   const s = await c.env.DB.prepare(
-    `SELECT s.*, f.name AS folder_name FROM sessions s JOIN folders f ON f.id = s.folder_id
+    `SELECT s.*, f.name AS folder_name, f.board AS folder_board FROM sessions s JOIN folders f ON f.id = s.folder_id
       WHERE s.id = ? AND s.user_id = ?`
   ).bind(id, c.get('user').id).first();
   if (!s) throw notFound('sessão não encontrada');
@@ -83,6 +83,7 @@ async function state(c, s) {
     id: s.id,
     folder_id: s.folder_id,
     folder_name: s.folder_name,
+    folder_board: s.folder_board,
     available_seconds: s.available_seconds,
     started_at: s.started_at,
     ended_at: s.ended_at,
@@ -467,6 +468,12 @@ sessions.get('/:id/summary', async (c) => {
     reviews_done: (await c.env.DB.prepare(
       `SELECT COUNT(*) AS n FROM time_entries WHERE session_id = ? AND step = 'revisao'`
     ).bind(s.id).first()).n,
+    accuracy: (await c.env.DB.prepare(
+      `SELECT q.subject_id, s.discipline, s.name AS subject_name, COUNT(*) AS answered, SUM(an.correct) AS correct,
+              SUM(CASE WHEN an.correct = 0 THEN 1 ELSE 0 END) AS wrong
+         FROM answers an JOIN questions q ON q.id = an.question_id JOIN subjects s ON s.id = q.subject_id
+        WHERE an.session_id = ? GROUP BY q.subject_id ORDER BY s.discipline, s.name`
+    ).bind(s.id).all()).results,
   });
 });
 

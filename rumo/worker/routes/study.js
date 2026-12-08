@@ -118,14 +118,14 @@ reviews.get('/due', async (c) => {
   const uid = c.get('user').id;
   const folderId = c.req.query('folder_id');
   const args = [uid, today(c)];
-  let folderFilter = '';
-  if (folderId) {
-    folderFilter = 'AND f.subject_id IN (SELECT subject_id FROM folder_subjects fs JOIN folders fo ON fo.id = fs.folder_id WHERE fs.folder_id = ? AND fo.user_id = ?)';
-    args.push(folderId, uid);
-  }
+  const filter = (col) => (folderId
+    ? `AND ${col} IN (SELECT subject_id FROM folder_subjects fs JOIN folders fo ON fo.id = fs.folder_id WHERE fs.folder_id = ? AND fo.user_id = ?)`
+    : '');
+  if (folderId) args.push(folderId, uid);
+  const folderFilter = filter('f.subject_id');
   const limit = Math.min(Number(c.req.query('limit')) || 100, 300);
-  const { results } = await c.env.DB.prepare(
-    `SELECT r.id AS review_id, r.stage, r.due_date, r.last_result,
+  const { results: cards } = await c.env.DB.prepare(
+    `SELECT 'flashcard' AS item_type, r.id AS review_id, r.stage, r.due_date, r.last_result,
             f.id AS flashcard_id, f.front, f.back, f.source, f.subject_id,
             s.discipline, s.name AS subject_name,
             a.id AS annotation_id, a.document_id, a.page, d.title AS document_title
@@ -137,7 +137,22 @@ reviews.get('/due', async (c) => {
       WHERE r.user_id = ? AND r.stage < 3 AND r.due_date <= ? ${folderFilter}
       ORDER BY r.due_date, r.stage LIMIT ${limit}`
   ).bind(...args).all();
-  return c.json(results);
+  // Erros do caderno: a questão volta para ser respondida de novo (sem gabarito até responder).
+  const { results: qs } = await c.env.DB.prepare(
+    `SELECT 'question' AS item_type, r.id AS review_id, r.stage, r.due_date, r.last_result,
+            q.id AS question_id, q.statement, q.options, q.negative_command, q.subject_id, q.board,
+            s.discipline, s.name AS subject_name, q.document_id, q.page, d.title AS document_title
+       FROM reviews r
+       JOIN questions q ON r.item_type = 'question' AND q.id = r.item_id
+       LEFT JOIN subjects s ON s.id = q.subject_id
+       LEFT JOIN documents d ON d.id = q.document_id
+      WHERE r.user_id = ? AND r.stage < 3 AND r.due_date <= ? ${filter('q.subject_id')}
+      ORDER BY r.due_date, r.stage LIMIT ${limit}`
+  ).bind(...args).all();
+  const all = [...cards, ...qs.map((q) => ({ ...q, options: JSON.parse(q.options), negative_command: !!q.negative_command }))]
+    .sort((a, b) => a.due_date.localeCompare(b.due_date) || a.stage - b.stage)
+    .slice(0, limit);
+  return c.json(all);
 });
 
 // Contagem para o painel: vencidas hoje e próximos 7 dias.

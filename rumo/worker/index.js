@@ -7,6 +7,7 @@ import materials from './routes/materials.js';
 import documents, { annotations } from './routes/documents.js';
 import sessions from './routes/sessions.js';
 import { ai, flashcards, reviews } from './routes/study.js';
+import questions, { errors } from './routes/questions.js';
 
 const app = new Hono();
 const api = new Hono();
@@ -23,6 +24,8 @@ api.route('/sessions', sessions);
 api.route('/flashcards', flashcards);
 api.route('/reviews', reviews);
 api.route('/ai', ai);
+api.route('/questions', questions);
+api.route('/errors', errors);
 
 api.get('/subjects', async (c) => {
   const { results } = await c.env.DB.prepare(

@@ -8,6 +8,8 @@ import { Biblioteca } from './views/Biblioteca.jsx';
 import { Sessao } from './views/Sessao.jsx';
 import { FimSessao } from './views/FimSessao.jsx';
 import { Revisoes } from './views/Revisoes.jsx';
+import { Questoes, Praticar } from './views/Questoes.jsx';
+import { Erros } from './views/Erros.jsx';
 
 // O leitor (PDF.js) só é baixado quando aberto.
 const Leitor = lazy(() => import('./views/Leitor.jsx').then((m) => ({ default: m.Leitor })));
@@ -28,6 +30,9 @@ function View({ path, query }) {
   }
   if (path === '/ajustes') return <Ajustes />;
   if (path === '/revisoes') return <Revisoes />;
+  if (path === '/questoes') return <Questoes query={query} />;
+  if (path === '/questoes/erros') return <Erros query={query} />;
+  if (path === '/questoes/praticar') return <Praticar query={query} />;
   m = path.match(/^\/sessao\/([\w-]+)\/fim$/);
   if (m) return <FimSessao id={m[1]} />;
   return (
@@ -41,13 +46,14 @@ function View({ path, query }) {
 const TABS = [
   ['painel', '#/', 'Painel'],
   ['revisoes', '#/revisoes', 'Revisões'],
+  ['questoes', '#/questoes', 'Questões'],
   ['pdfs', '#/pdfs', 'PDFs'],
   ['ajustes', '#/ajustes', 'Ajustes'],
 ];
 
 export function App() {
   const { path, query } = useRoute();
-  const tab = path.startsWith('/pdfs') ? 'pdfs' : path === '/ajustes' ? 'ajustes' : path === '/revisoes' ? 'revisoes' : 'painel';
+  const tab = path.startsWith('/pdfs') ? 'pdfs' : path === '/ajustes' ? 'ajustes' : path === '/revisoes' ? 'revisoes' : path.startsWith('/questoes') ? 'questoes' : 'painel';
   const reader = /^\/pdfs\/[\w-]+$/.test(path);
   // Modo foco: tela cheia, sem a navegação do app.
   if (path === '/sessao') {

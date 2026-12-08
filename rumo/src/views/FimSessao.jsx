@@ -62,6 +62,27 @@ export function FimSessao({ id }) {
         </section>
       )}
 
+      {s.accuracy?.length > 0 && (
+        <section class="card" aria-labelledby="acc-h">
+          <h2 id="acc-h">Acerto por assunto</h2>
+          <ul class="acc-list">
+            {s.accuracy.map((a) => {
+              const pct = Math.round((a.correct / a.answered) * 100);
+              return (
+                <li>
+                  <span class="grow">{a.discipline} — {a.subject_name}</span>
+                  <span class="acc-bar" aria-hidden="true"><span style={{ width: `${pct}%` }} class={pct >= 70 ? 'good' : pct >= 50 ? 'mid' : 'low'} /></span>
+                  <span class="num">{a.correct}/{a.answered} · {pct}%</span>
+                </li>
+              );
+            })}
+          </ul>
+          {s.accuracy.some((a) => a.wrong > 0) && (
+            <p class="small muted">Os erros estão no <a href="#/questoes/erros">caderno de erros</a> e voltam para revisão amanhã.</p>
+          )}
+        </section>
+      )}
+
       <section class="card">
         <h2>Próximos passos</h2>
         {s.flashcards_created > 0 ? (

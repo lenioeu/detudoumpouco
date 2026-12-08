@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { api } from '../api.js';
 import { localDate } from '../session.js';
 import { ErrorMsg } from './ui.jsx';
+import { QuestionCard } from './Questions.jsx';
 
 const STAGE_LABEL = ['1ª revisão (D+1)', '2ª revisão (D+7)', '3ª revisão (D+30)'];
 
@@ -32,6 +33,31 @@ export function ReviewDeck({ folderId, onCountChange, compact = false }) {
   }
 
   const it = items[i];
+  const advance = () => {
+    setShown(false);
+    setI(i + 1);
+    onCountChange?.(items.length - i - 1);
+  };
+
+  // Erro do caderno: responde a questão de novo; o resultado move a revisão.
+  if (it.item_type === 'question') {
+    return (
+      <div class={`deck${compact ? ' compact' : ''}`}>
+        <div class="deck-meta small muted">
+          <span>{i + 1} de {items.length} · questão do caderno de erros</span>
+          <span>{STAGE_LABEL[it.stage]}</span>
+        </div>
+        <QuestionCard
+          key={it.review_id}
+          q={{ ...it, id: it.question_id }}
+          reviewId={it.review_id}
+          onAnswered={(r) => setTally((t) => (r.correct ? { ...t, ok: t.ok + 1 } : { ...t, miss: t.miss + 1 }))}
+          onNext={advance}
+          nextLabel={i + 1 < items.length ? 'Próxima revisão' : 'Concluir'}
+        />
+      </div>
+    );
+  }
 
   async function grade(correct) {
     setBusy(true);
@@ -39,9 +65,7 @@ export function ReviewDeck({ folderId, onCountChange, compact = false }) {
     try {
       await api.post(`/reviews/${it.review_id}/answer`, { correct, today: localDate() });
       setTally((t) => (correct ? { ...t, ok: t.ok + 1 } : { ...t, miss: t.miss + 1 }));
-      setShown(false);
-      setI(i + 1);
-      onCountChange?.(items.length - i - 1);
+      advance();
     } catch (err) {
       setError(err);
     } finally {
