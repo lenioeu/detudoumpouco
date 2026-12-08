@@ -1,6 +1,54 @@
 import { Loading, useResource } from '../components/ui.jsx';
 import { fmtDur } from '../format.js';
-import { clock } from '../session.js';
+import { clock, localDate, weekStartIso } from '../session.js';
+import { useEffect, useState } from 'preact/hooks';
+import { api } from '../api.js';
+import { fmtDate } from '../format.js';
+
+function dayLabel(iso) {
+  const t = new Date();
+  const tomorrow = localDate(new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1));
+  if (iso === localDate(t)) return `Hoje (${fmtDate(iso).slice(0, 5)})`;
+  if (iso === tomorrow) return `Amanhã (${fmtDate(iso).slice(0, 5)})`;
+  return fmtDate(iso);
+}
+
+// Horas da semana e próxima sessão sugerida (para amanhã, com o tempo da rotina).
+function NextSession({ folderId }) {
+  const [data, setData] = useState(null);
+  useEffect(() => {
+    const t = new Date();
+    const tomorrow = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1);
+    Promise.all([
+      api.get(`/stats/dashboard?today=${localDate()}&offset=${t.getTimezoneOffset()}`),
+      api.get(`/sessions/suggest?today=${localDate(tomorrow)}&since=${encodeURIComponent(weekStartIso())}`),
+      api.get('/me/routine'),
+    ]).then(([dash, sug, routine]) => setData({ dash, sug, minutes: routine.days[tomorrow.getDay()] }), () => setData(false));
+  }, []);
+  if (!data) return null;
+  const { dash, sug, minutes } = data;
+  const next = sug.folders?.find((f) => f.id === sug.suggested_id);
+  const w = dash.week;
+  return (
+    <section class="card" aria-labelledby="ns-h">
+      <h2 id="ns-h">Próximos passos</h2>
+      <p>
+        Semana: <strong class="num">{fmtDur(w.done_seconds)}</strong>
+        {w.target_seconds > 0 && <> de {fmtDur(w.target_seconds)} ({Math.round((w.done_seconds / w.target_seconds) * 100)}% da rotina)</>}.
+      </p>
+      {next && (
+        <p>
+          Próxima sessão sugerida: <strong>{next.name}</strong>
+          {minutes > 0 ? `, amanhã, ${fmtDur(minutes * 60)}` : ', na próxima vez que estudar'} — {sug.reason}.
+        </p>
+      )}
+      <div class="actions start">
+        <a class="btn primary" href="#/">Voltar ao painel</a>
+        <a class="btn" href={`#/pastas/${folderId}`}>Ver a fila da pasta</a>
+      </div>
+    </section>
+  );
+}
 
 export function FimSessao({ id }) {
   const [s, error] = useResource(`/sessions/${id}/summary`);
@@ -83,16 +131,24 @@ export function FimSessao({ id }) {
         </section>
       )}
 
-      <section class="card">
-        <h2>Próximos passos</h2>
-        {s.flashcards_created > 0 ? (
-          <p><strong class="num">{s.flashcards_created}</strong> flashcard(s) criado(s) nesta sessão. Revisões agendadas: a primeira é amanhã, depois em 7 e 30 dias.</p>
+      <section class="card" aria-labelledby="next-h">
+        <h2 id="next-h">O que foi agendado</h2>
+        {s.scheduled?.length ? (
+          <ul class="plain sched">
+            {s.scheduled.map((r) => (
+              <li>
+                <strong>{dayLabel(r.due_date)}</strong>:{' '}
+                {[r.flashcards && `${r.flashcards} flashcard${r.flashcards > 1 ? 's' : ''}`, r.questions && `${r.questions} ${r.questions > 1 ? 'questões erradas' : 'questão errada'}`].filter(Boolean).join(' e ')}
+              </li>
+            ))}
+          </ul>
         ) : (
-          <p class="muted">Nenhum flashcard criado nesta sessão. Na etapa Consolidar, transforme destaques em flashcards para revisá-los em 1, 7 e 30 dias.</p>
+          <p class="muted">Nada novo para revisar. Na etapa Consolidar, transforme destaques em flashcards; erros de questões entram sozinhos.</p>
         )}
-        {s.reviews_done > 0 && <p>{s.reviews_done} revisão(ões) respondida(s).</p>}
-        <a class="btn" href={`#/pastas/${s.folder_id}`}>Ver a fila da pasta</a>
+        {s.scheduled?.length > 0 && <p class="small muted">Depois da primeira revisão, cada item volta em 7 e em 30 dias. Errou, recomeça amanhã.</p>}
       </section>
+
+      <NextSession folderId={s.folder_id} />
     </>
   );
 }

@@ -468,6 +468,16 @@ sessions.get('/:id/summary', async (c) => {
     reviews_done: (await c.env.DB.prepare(
       `SELECT COUNT(*) AS n FROM time_entries WHERE session_id = ? AND step = 'revisao'`
     ).bind(s.id).first()).n,
+    // revisões criadas ou reiniciadas nesta sessão (flashcards novos e questões erradas), por data
+    scheduled: (await c.env.DB.prepare(
+      `SELECT r.due_date, SUM(CASE WHEN r.item_type = 'flashcard' THEN 1 ELSE 0 END) AS flashcards,
+              SUM(CASE WHEN r.item_type = 'question' THEN 1 ELSE 0 END) AS questions
+         FROM reviews r
+        WHERE r.user_id = ? AND r.stage < 3 AND (
+              (r.item_type = 'flashcard' AND r.item_id IN (SELECT id FROM flashcards WHERE user_id = ? AND created_at >= ? AND created_at <= ?))
+           OR (r.item_type = 'question' AND r.item_id IN (SELECT question_id FROM answers WHERE session_id = ? AND correct = 0)))
+        GROUP BY r.due_date ORDER BY r.due_date LIMIT 10`
+    ).bind(c.get('user').id, c.get('user').id, sqlTime(s.started_at), sqlTime(end), s.id).all()).results,
     accuracy: (await c.env.DB.prepare(
       `SELECT q.subject_id, s.discipline, s.name AS subject_name, COUNT(*) AS answered, SUM(an.correct) AS correct,
               SUM(CASE WHEN an.correct = 0 THEN 1 ELSE 0 END) AS wrong

@@ -95,6 +95,7 @@ A API verifica o JWT `Cf-Access-Jwt-Assertion` (assinatura, emissor e audiência
 | PATCH | `/api/questions/answers/:id` | motivo do erro (`nao_sabia`, `confundi`, `atencao`) |
 | GET | `/api/questions/answers/session/:id` | respostas da sessão (etapa Correção) |
 | GET | `/api/errors?folder_id=&subject_id=` | caderno de erros: último erro, motivo, contagens e revisão |
+| GET | `/api/stats/dashboard?today=&offset=` | painel: horas da semana por dia × rotina, sequência, foco, acerto, pontos fracos, pastas, últimas sessões |
 
 Os materiais trazem `est_display_seconds = est_seconds × pace_factor`.
 
@@ -126,5 +127,8 @@ coordenadas relativas (0..1), então acompanham qualquer zoom.
   imediata e motivo do erro obrigatório; etapa Correção com os erros da sessão. Erros entram na revisão espaçada
   (a questão volta para ser respondida). Caderno de erros com filtros por pasta, assunto e motivo; acerto por assunto
   no fim da sessão. Migração `0003_questions.sql`.
-- [ ] 7. Fim da sessão e painel
+- [x] 7. Fim da sessão e painel: semana com horas reais por dia contra a rotina, comparação com a semana anterior,
+  dias seguidos, foco líquido, tempo por matéria; acerto da semana e pontos fracos (30 dias); cartão de revisões;
+  pastas com horas da semana, acerto e revisões vencidas; últimas sessões. Fim da sessão com o que foi agendado
+  (por data), horas da semana e próxima sessão sugerida. Datas agrupadas no fuso do navegador (`offset`).
 - [ ] 8. Reequilíbrio semanal
