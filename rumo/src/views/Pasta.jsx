@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { go } from '../router.js';
 import { ErrorMsg, Field, Loading, useResource } from '../components/ui.jsx';
 import { FolderFields } from './NovaPasta.jsx';
+import { WeekPlan } from '../components/WeekPlan.jsx';
 import {
   daysUntil, fmtDate, fmtDur, KIND_LABEL, MATERIAL_STATUS_LABEL, STATUS_LABEL,
 } from '../format.js';
@@ -13,6 +14,7 @@ export function Pasta({ id }) {
   return (
     <>
       <FolderHeader folder={folder} reload={reload} />
+      <WeekPlan folderId={folder.id} />
       <Subjects folder={folder} reload={reload} />
       <Queue folder={folder} setFolder={setFolder} reload={reload} />
     </>

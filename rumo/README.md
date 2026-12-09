@@ -95,6 +95,11 @@ A API verifica o JWT `Cf-Access-Jwt-Assertion` (assinatura, emissor e audiência
 | PATCH | `/api/questions/answers/:id` | motivo do erro (`nao_sabia`, `confundi`, `atencao`) |
 | GET | `/api/questions/answers/session/:id` | respostas da sessão (etapa Correção) |
 | GET | `/api/errors?folder_id=&subject_id=` | caderno de erros: último erro, motivo, contagens e revisão |
+| GET | `/api/plans/:folderId` | plano da semana em vigor, feito × planejado por matéria, rascunho pendente, assuntos dominados |
+| GET | `/api/plans/:folderId/preview` | prévia do reequilíbrio: minutos por matéria, antes → depois, motivo e regras aplicadas |
+| POST | `/api/plans/:folderId/apply` | recalcula e aplica (grava `week_plans`; marca assuntos dominados) |
+| DELETE | `/api/plans/:folderId/draft` | descarta o rascunho automático do domingo |
+| POST | `/api/plans/:folderId/subjects/:subjectId/unmaster` | devolve um assunto dominado à fila |
 | GET | `/api/stats/dashboard?today=&offset=` | painel: horas da semana por dia × rotina, sequência, foco, acerto, pontos fracos, pastas, últimas sessões |
 
 Os materiais trazem `est_display_seconds = est_seconds × pace_factor`.
@@ -131,4 +136,9 @@ coordenadas relativas (0..1), então acompanham qualquer zoom.
   dias seguidos, foco líquido, tempo por matéria; acerto da semana e pontos fracos (30 dias); cartão de revisões;
   pastas com horas da semana, acerto e revisões vencidas; últimas sessões. Fim da sessão com o que foi agendado
   (por data), horas da semana e próxima sessão sugerida. Datas agrupadas no fuso do navegador (`offset`).
-- [ ] 8. Reequilíbrio semanal
+- [x] 8. Reequilíbrio semanal: botão na pasta e rascunho automático no domingo (cron `0 11 * * 0`, 8h em Brasília),
+  sempre com prévia antes de aplicar. Prioridade = peso × (1 − acerto 30 dias) + déficit de horas da semana anterior;
+  muda no máximo 30% por rodada; mínimo de 30 min por matéria; assunto com acerto > 85% em 3 blocos seguidos (3+
+  questões cada) sai da fila de teoria. As sessões seguem o plano: material interrompido primeiro, depois matéria há
+  7+ dias sem estudo, depois a matéria com mais horas faltando; no máximo 2 materiais novos por dia. Lógica pura em
+  `worker/lib/rebalance.js` (testada). Migração `0004_rebalance.sql`.

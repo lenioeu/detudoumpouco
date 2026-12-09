@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { isoDate } from '../lib/http.js';
 import { addDays, localModifier, streak, weekday, weekStart } from '../lib/stats.js';
+import { planForWeek, weekTargetMinutes } from '../lib/weekplan.js';
 
 // Métricas do painel: horas da semana (reais × rotina), sequência, acerto, pastas e sessões recentes.
 // O navegador manda a data local (`today`) e o fuso (`offset` = Date#getTimezoneOffset()).
@@ -90,7 +91,10 @@ stats.get('/dashboard', async (c) => {
     folderStats.push({
       id: f.id,
       week_seconds: h.n,
-      target_seconds: folders.length ? Math.round(weekTarget / folders.length) : 0,
+      target_seconds: (await weekTargetMinutes(DB, uid, f.id, ws)) * 60,
+      has_plan: !!(await planForWeek(DB, f.id, ws)),
+      draft_week: (await DB.prepare('SELECT week_start FROM week_plans WHERE folder_id = ? AND applied_at IS NULL AND week_start >= ?')
+        .bind(f.id, ws).first())?.week_start || null,
       answered: a.answered,
       correct: a.correct,
       due_reviews: r.n,

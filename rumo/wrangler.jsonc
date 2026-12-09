@@ -25,5 +25,7 @@
     "ACCESS_TEAM_DOMAIN": "",
     "ACCESS_AUD": ""
   },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Domingo 11h UTC (8h em Brasília): rascunho do reequilíbrio semanal de cada pasta.
+  "triggers": { "crons": ["0 11 * * 0"] }
 }

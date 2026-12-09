@@ -9,6 +9,7 @@ import sessions from './routes/sessions.js';
 import { ai, flashcards, reviews } from './routes/study.js';
 import questions, { errors } from './routes/questions.js';
 import stats from './routes/stats.js';
+import plans, { sundayDrafts } from './routes/plans.js';
 
 const app = new Hono();
 const api = new Hono();
@@ -28,6 +29,7 @@ api.route('/ai', ai);
 api.route('/questions', questions);
 api.route('/errors', errors);
 api.route('/stats', stats);
+api.route('/plans', plans);
 
 api.get('/subjects', async (c) => {
   const { results } = await c.env.DB.prepare(
@@ -46,4 +48,10 @@ app.onError((err, c) => {
   return c.json({ error: 'erro interno' }, 500);
 });
 
-export default app;
+export default {
+  fetch: app.fetch,
+  // Cron de domingo (wrangler.jsonc → triggers): rascunho do reequilíbrio de cada pasta.
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(sundayDrafts(env).then((n) => console.log(`reequilíbrio: ${n} rascunho(s) criado(s)`)));
+  },
+};

@@ -2,6 +2,9 @@ import { Hono } from 'hono';
 import { bad, body, isoDate, notFound, num, oneOf, ApiError } from '../lib/http.js';
 import { buildPlan, STEP_LABEL } from '../lib/planner.js';
 import { ownFolder, withEstimate } from './folders.js';
+import { orderQueue } from '../lib/rebalance.js';
+import { queueContext, weekTargetMinutes } from '../lib/weekplan.js';
+import { weekStart } from '../lib/stats.js';
 
 // Sessão guiada (SPEC §4). O servidor carimba todos os horários; o cliente só manda ações.
 
@@ -182,14 +185,18 @@ async function finishSession(c, s) {
   await c.env.DB.prepare('UPDATE sessions SET ended_at = ?, paused = 0 WHERE id = ?').bind(nowIso(), s.id).run();
 }
 
+// Fila da pasta na ordem da sessão: segue o plano da semana (reequilíbrio), tira assuntos dominados
+// e limita materiais novos a 2 por dia. Ver orderQueue em lib/rebalance.js.
 async function folderQueue(c, folderId) {
   const { results } = await c.env.DB.prepare(
-    `SELECT m.*, s.discipline, s.name AS subject_name
+    `SELECT m.*, s.discipline, s.name AS subject_name,
+            EXISTS (SELECT 1 FROM time_entries te WHERE te.material_id = m.id) AS started
        FROM materials m JOIN subjects s ON s.id = m.subject_id
       WHERE m.folder_id = ? AND m.status IN ${OPEN_STATUSES}
       ORDER BY m.queue_pos`
   ).bind(folderId).all();
-  return results.map((m) => withEstimate(m, c.get('user').pace_factor));
+  const ctx = await queueContext(c.env.DB, c.get('user').id, folderId, todayParam(c), offsetParam(c));
+  return orderQueue(results, ctx).map((m) => withEstimate(m, c.get('user').pace_factor));
 }
 
 async function dueReviewsForFolder(c, folderId, today) {
@@ -204,6 +211,11 @@ async function dueReviewsForFolder(c, folderId, today) {
 }
 
 const todayParam = (c) => isoDate(c.req.query('today') || c.req.header('X-Local-Date'), 'today') || nowIso().slice(0, 10);
+// fuso do navegador (Date#getTimezoneOffset), para contar dias locais; padrão: horário de Brasília
+function offsetParam(c) {
+  const v = Number(c.req.query('offset') ?? c.req.header('X-Tz-Offset'));
+  return Number.isInteger(v) && Math.abs(v) <= 840 ? v : 180;
+}
 
 // ---------- rotas ----------
 
@@ -217,11 +229,10 @@ sessions.get('/suggest', async (c) => {
   ).bind(uid).all();
   if (!folders.length) return c.json({ folders: [] });
 
-  const routine = await c.env.DB.prepare('SELECT COALESCE(SUM(minutes), 0) AS n FROM routine WHERE user_id = ?').bind(uid).first();
-  const target = (routine.n * 60) / folders.length; // meta semanal em segundos, dividida igualmente até existir o reequilíbrio
-
   const ranked = [];
   for (const f of folders) {
+    // meta da semana: plano do reequilíbrio, ou a rotina dividida entre as pastas
+    const target = (await weekTargetMinutes(c.env.DB, uid, f.id, weekStart(today))) * 60;
     const due = await dueReviewsForFolder(c, f.id, today);
     const done = since
       ? (await c.env.DB.prepare(

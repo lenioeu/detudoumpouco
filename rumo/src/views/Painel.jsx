@@ -197,6 +197,12 @@ export function Painel() {
         </section>
       ) : (
         <>
+          {folders.filter((f) => fstats[f.id]?.draft_week).map((f) => (
+            <p class="draft-banner" role="status">
+              <span>Reequilíbrio da semana de {fmtDate(fstats[f.id].draft_week).slice(0, 5)} pronto para <strong>{f.name}</strong>.</span>
+              <a class="btn primary" href={`#/pastas/${f.id}`}>Ver prévia</a>
+            </p>
+          ))}
           <h2 class="section-title">Pastas</h2>
           <ul class="folder-grid" aria-label="Pastas">
             {folders.map((f) => {
@@ -211,7 +217,7 @@ export function Painel() {
                       <span class="folder-week">
                         <span class="small">
                           Semana: <strong class="num">{fmtDur(s.week_seconds)}</strong>
-                          {s.target_seconds > 0 && <span class="muted"> de {fmtDur(s.target_seconds)}</span>}
+                          {s.target_seconds > 0 && <span class="muted"> de {fmtDur(s.target_seconds)}{s.has_plan ? ' (plano)' : ''}</span>}
                         </span>
                         {s.target_seconds > 0 && <Meter value={s.week_seconds} max={s.target_seconds} label={`${pct(s.week_seconds, s.target_seconds)}% da meta da semana`} />}
                         <span class="small muted">
