@@ -170,6 +170,49 @@ async function api(req, env, url, email) {
       catch (e) { return json({ erro: e.message || String(e) }, 400); }
     }
   }
+  // Datas de um item do PCA: quem edita processos pode mudar o início da instrução e a realização prevista.
+  // Altera só o item pedido (sem regravar a lista inteira) e leva o novo início ao prazo da tarefa ligada.
+  if (p[0] === 'pca' && p[1] && m === 'PATCH') {
+    if (eu.nivel !== 'admin' && eu.nivel !== 'editor') return json({ erro: 'Seu acesso é só de leitura.' }, 403);
+    const corpo = await req.json().catch(() => ({}));
+    const dataOk = v => v === '' || /^\d{4}-\d{2}-\d{2}$/.test(v);
+    const mud = {};
+    for (const k of ['inicio', 'previsao']) if (corpo[k] !== undefined) { const v = String(corpo[k] ?? ''); if (!dataOk(v)) return json({ erro: 'Data inválida' }, 400); mud[k] = v; }
+    if (!Object.keys(mud).length) return json({ erro: 'Nada a alterar' }, 400);
+    const cfgId = String(corpo.cfg || 'pca2027');
+    if (!/^pca\d{4}$/.test(cfgId)) return json({ erro: 'PCA inválido' }, 400);
+    const linha = await env.DB.prepare("SELECT data FROM docs WHERE col='config' AND id=? AND deleted=0").bind(cfgId).first();
+    if (!linha) return json({ erro: 'PCA não encontrado' }, 404);
+    const pca = JSON.parse(linha.data), it = (pca.itens || []).find(i => i.id === p[1]);
+    if (!it) return json({ erro: 'Item não encontrado' }, 404);
+    const t = agoraISO(), br = d => d ? d.split('-').reverse().join('/') : '—', partes = [];
+    for (const k of Object.keys(mud)) if ((it[k] || '') !== mud[k]) {
+      const orig = k === 'inicio' ? 'inicioPlanilha' : 'previsaoPlanilha';
+      if (it[orig] === undefined) it[orig] = it[k] || '';
+      partes.push(`${k === 'inicio' ? 'início da instrução' : 'realização prevista'} ${br(it[k])} → ${br(mud[k])}`);
+      it[k] = mud[k];
+    }
+    if (!partes.length) return json({ docs: [] });
+    if (mud.previsao !== undefined) it.previsaoTexto = '';
+    const texto = `Datas do item do PCA alteradas: ${partes.join('; ')}`;
+    it.alteracoes = [...(it.alteracoes || []), { em: t, por: email, texto: partes.join('; ') }].slice(-30);
+    await env.DB.prepare("UPDATE docs SET data=?, version=version+1, updated_at=?, updated_by=? WHERE col='config' AND id=?").bind(JSON.stringify(pca), t, email, cfgId).run();
+    await evento(env, t, email, 'config', cfgId, 'pca_datas', `${texto} · ${String(it.demanda || '').slice(0, 120)}`);
+    const docs = [{ col: 'config', id: cfgId, data: pca, updated_at: t, deleted: false }];
+    // Tarefa "Iniciar processo" do item, ainda aberta: o prazo acompanha o novo início.
+    const tars = (await env.DB.prepare("SELECT id,data FROM docs WHERE col='tarefas' AND deleted=0 AND json_extract(data,'$.pcaItem')=?").bind(it.id).all()).results;
+    for (const r of tars) {
+      const d = JSON.parse(r.data); if (d.status !== 'andamento') continue;
+      const antes = { prazo: d.prazo, acao: d.acao };
+      if (mud.inicio !== undefined) d.prazo = it.inicio;
+      if (mud.previsao !== undefined && d.acao) d.acao = d.acao.replace(/Realização prevista: [^.]*\./, `Realização prevista: ${br(it.previsao)}.`);
+      if (antes.prazo === d.prazo && antes.acao === d.acao) continue;
+      if (antes.prazo !== d.prazo) d.historico = [...(d.historico || []), { em: t, por: email, texto: `Prazo: ${br(antes.prazo)} → ${br(d.prazo)} (data do PCA alterada)` }];
+      await env.DB.prepare("UPDATE docs SET data=?, version=version+1, updated_at=?, updated_by=? WHERE col='tarefas' AND id=?").bind(JSON.stringify(d), t, email, r.id).run();
+      docs.push({ col: 'tarefas', id: r.id, data: d, updated_at: t, deleted: false });
+    }
+    return json({ docs });
+  }
   if (p[0] !== 'docs') return json({ erro: 'Rota inexistente' }, 404);
 
   if (m === 'GET' && !p[1]) {

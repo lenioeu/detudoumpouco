@@ -196,6 +196,9 @@ th.sort[aria-sort="descending"]::after{content:" ▼"}
 .mcol.agora>span:last-child{color:var(--ink);font-weight:700}
 @media (max-width:640px){.meses{grid-template-columns:repeat(7,minmax(0,1fr))}.mcol .mbar{height:70px}}
 .ptab{min-width:860px}
+.pdata{font:inherit;font-size:12px;font-family:var(--mono,ui-monospace,monospace);padding:3px 4px;border:1px solid transparent;border-radius:6px;background:transparent;color:inherit;width:128px}
+.pdata:hover,.pdata:focus{border-color:var(--line);background:var(--card,#fff)}
+.pmud{display:block;font-size:11px;color:var(--muted)}
 .dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px 16px;margin:0}
 .dl dt{font-size:12px;color:var(--muted)}.dl dd{margin:0;font-weight:500}
 .pbox{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
@@ -1057,9 +1060,9 @@ function vPCA(){
     <select id="psit" aria-label="Situação">${op('','Todas as situações',F.sit)}${[['atr','Início atrasado'],['prox','Próximos 30 dias'],['fut','Previstos para depois'],['ini','Já iniciados']].map(([k,t])=>op(k,t,F.sit)).join('')}</select>
     ${F.q||F.setor||F.sit||F.mes?'<button class="btn sm" type="button" id="plimpar">Limpar filtros</button>':''}<span class="muted small">${rows.length} de ${n} itens</span></div>
    <div class="tbl"><table class="ptab"><thead><tr><th>Início da instrução</th><th>Demanda</th><th>Setor</th><th>Realização prevista</th><th class="num">Valor estimado</th><th>Situação</th></tr></thead><tbody>
-    ${rows.map(({it,s})=>`<tr class="click" data-it="${esc(it.id)}"><td class="sei" style="white-space:nowrap">${br(it.inicio)}</td>
+    ${rows.map(({it,s})=>`<tr class="click" data-it="${esc(it.id)}"><td class="sei" style="white-space:nowrap">${dataPCA(it,'inicio')}</td>
       <td style="min-width:260px"><b>${esc(it.demanda)}</b><br><span class="muted small">${esc([it.tipo,it.complexidade&&'complexidade '+it.complexidade.toLowerCase(),it.prazoInstrucao&&it.prazoInstrucao+' dias de instrução'].filter(Boolean).join(' · '))}</span></td>
-      <td><span class="chip acc">${esc(it.setor)}</span></td><td class="sei" style="white-space:nowrap">${it.previsao?br(it.previsao):esc(it.previsaoTexto||'—')}</td>
+      <td><span class="chip acc">${esc(it.setor)}</span></td><td class="sei" style="white-space:nowrap">${dataPCA(it,'previsao')}</td>
       <td class="num">${it.valor?brl(it.valor):'—'}</td>
       <td><span class="chip ${SIT_CHIP[s.k]}">${s.n}</span>${s.t?`<br><span class="muted small">${esc(s.t)}</span>`:''}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">Nenhum item com esses filtros.</td></tr>'}</tbody></table></div>
    ${fora.length?`<details class="pbox" style="margin-top:14px"><summary><b>Fora do PCA ${ano} (${fora.length})</b> · renovações com vigência em outros anos, itens não incluídos e encerrados</summary>
@@ -1069,11 +1072,30 @@ function vPCA(){
   $('#psetor').onchange=e=>{F.setor=e.target.value;vPCA()};$('#psit').onchange=e=>{F.sit=e.target.value;vPCA()};
   if($('#plimpar'))$('#plimpar').onclick=()=>{S.pf={q:'',setor:'',sit:''};vPCA()};
   const m=$('#main');
-  m.onclick=e=>{const a=e.target.closest('[data-sit]');if(a){F.sit=F.sit===a.dataset.sit?'':a.dataset.sit;return vPCA()}
+  m.onclick=e=>{if(e.target.closest('.pdata'))return;const a=e.target.closest('[data-sit]');if(a){F.sit=F.sit===a.dataset.sit?'':a.dataset.sit;return vPCA()}
     const b=e.target.closest('[data-mes]');if(b){F.mes=F.mes===b.dataset.mes?'':b.dataset.mes;return vPCA()}
     const r=e.target.closest('[data-it]');if(r)abrirItemPCA(r.dataset.it)};
   m.onkeydown=e=>{const r=e.target.closest('li[data-it]');if(r&&e.key==='Enter')abrirItemPCA(r.dataset.it)};
+  m.onchange=e=>{const x=e.target.closest('.pdata');if(x)mudarDataPCA(x)};
 }
+// Datas do item editáveis na tabela e na ficha (quem edita processos). Mostra a data da planilha quando foi alterada.
+function dataPCA(it,k){const orig=it[k==='inicio'?'inicioPlanilha':'previsaoPlanilha'],mudou=orig!==undefined&&orig!==(it[k]||'');
+  const nota=mudou?`<span class="pmud" title="Data que veio na planilha do PCA">planilha: ${orig?br(orig):(k==='previsao'&&it.previsaoTexto)||'—'}</span>`:'';
+  if(!S.write)return (it[k]?br(it[k]):k==='previsao'?esc(it.previsaoTexto||'—'):'—')+nota;
+  return `<input type="date" class="pdata" data-pit="${esc(it.id)}" data-k="${k}" value="${esc(it[k]||'')}" aria-label="${k==='inicio'?'Início da instrução':'Realização prevista'}: ${esc((it.demanda||'').slice(0,60))}"${k==='previsao'&&!it.previsao&&it.previsaoTexto?` title="Na planilha: ${esc(it.previsaoTexto)}"`:''}>${nota}`}
+const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+async function mudarDataPCA(x){
+  const it=(PCA()?.itens||[]).find(i=>i.id===x.dataset.pit);if(!it)return;const k=x.dataset.k,v=x.value;if((it[k]||'')===v)return;
+  const mud={[k]:v},antes={inicio:it.inicio||'',previsao:it.previsao||''};let extra='';
+  // Mudou a realização prevista: o início acompanha, descontando o prazo de instrução do item.
+  if(k==='previsao'&&v&&it.prazoInstrucao){mud.inicio=addDias(v,-it.prazoInstrucao);extra=` · início recalculado para ${br(mud.inicio)} (${it.prazoInstrucao} dias de instrução)`}
+  x.disabled=true;
+  try{const r=await API('PATCH','/pca/'+encodeURIComponent(it.id),{...mud,cfg:'pca'+(PCA().ano||2027)});(r.docs||[]).forEach(aplicar);
+    const nt=(r.docs||[]).filter(d=>d.col==='tarefas').length;
+    toast(`Datas do item atualizadas${extra}${nt?' · prazo da tarefa ajustado':''}`,async()=>{const d=await API('PATCH','/pca/'+encodeURIComponent(it.id),{...antes,cfg:'pca'+(PCA().ano||2027)});(d.docs||[]).forEach(aplicar);redesenharPCA(it.id)});
+    redesenharPCA(it.id)}
+  catch(er){x.disabled=false;x.value=it[k]||'';toast('Não foi possível alterar a data ('+(er.message||er.code||'erro')+').')}}
+function redesenharPCA(itId){if(S.view==='pca')vPCA();if(S.ficha?.tipo==='pca'&&S.ficha.id===itId)abrirItemPCA(itId)}
 function abrirItemPCA(itId){
   const it=(PCA()?.itens||[]).find(i=>i.id===itId);if(!it)return;S.ficha={tipo:'pca',id:itId};
   const s=sitItem(it),p=s.p,procs=[...S.proc.values()].filter(x=>!x.pcaItem||x.pcaItem===it.id).sort((a,b)=>(a.objeto||'').localeCompare(b.objeto||'','pt-BR'));
@@ -1087,9 +1109,11 @@ function abrirItemPCA(itId){
      ${S.write?`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end"><button class="btn pri" type="button" id="pNovo">Abrir processo a partir deste item</button>
       <label class="small muted" style="display:flex;flex-direction:column;gap:4px;flex:1 1 240px">ou ligar a um processo que já existe<select id="pVinc"><option value="">Escolha o processo…</option>${procs.map(x=>`<option value="${esc(x.id)}">${esc((x.objeto||'').slice(0,80))}${x.sei?' · '+esc(x.sei):''}</option>`).join('')}</select></label></div>`:''}`
     :'<p class="muted">Este item não faz parte do PCA deste ano.</p>'}<span id="pmsg" class="muted small"></span></section>
-   <section><h4>Datas e valor</h4><dl class="dl">${campo('Início da instrução',br(it.inicio))}${campo('Realização prevista',it.previsao?br(it.previsao):esc(it.previsaoTexto))}
+   <section><h4>Datas e valor</h4><dl class="dl"><div><dt>Início da instrução</dt><dd>${dataPCA(it,'inicio')}</dd></div><div><dt>Realização prevista</dt><dd>${dataPCA(it,'previsao')}</dd></div>
     ${campo('Previsão original',esc(/^\d{4}-/.test(it.previsaoOriginal||'')?br(it.previsaoOriginal):it.previsaoOriginal||''))}${campo('Prazo de instrução',it.prazoInstrucao?it.prazoInstrucao+' dias':'')}
     ${campo('Valor estimado anual',it.valor!=null?brl(it.valor):'')}${campo('Tipo',esc(it.tipo))}${campo('Classificação',esc(it.classificacao))}${campo('Complexidade',esc(it.complexidade))}${campo('Setor demandante',esc(it.setorNome||it.setor))}</dl></section>
+   ${S.write&&it.prazoInstrucao?`<p class="muted small" style="margin:-4px 0 0">Ao mudar a realização prevista, o início é recalculado (${it.prazoInstrucao} dias de instrução); depois dá para ajustar o início à parte. O prazo da tarefa do item acompanha o início.</p>`:''}
+   ${it.alteracoes?.length?`<section><h4>Alterações de datas</h4><ul class="list hist">${it.alteracoes.slice().reverse().map(a=>`<li><span>${esc(a.texto)}</span><small>${new Date(a.em).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})} · ${esc(quem(a.por))}</small></li>`).join('')}</ul></section>`:''}
    ${it.nota?`<section><h4>Nota da redistribuição das datas</h4><p class="pre" style="margin:0">${esc(it.nota)}</p></section>`:''}
    ${it.justificativa?`<section><h4>Justificativa da demanda</h4><p class="pre" style="margin:0">${esc(it.justificativa)}</p></section>`:''}
    ${it.obs?`<section><h4>Observação</h4><p class="pre" style="margin:0">${esc(it.obs)}</p></section>`:''}
@@ -1107,6 +1131,7 @@ function abrirItemPCA(itId){
     if(await upd('processos',pid,{pcaItem:it.id,pca:true},`Ligado ao item do PCA ${PCA().ano||2027}: ${it.demanda}`,'edicao')){await ligarTarefas(pid);abrirItemPCA(it.id)}};
   if($('#pDesv'))$('#pDesv').onclick=async()=>{if(await upd('processos',p.id,{pcaItem:null},`Desligado do item do PCA: ${it.demanda}`,'edicao'))abrirItemPCA(it.id)};
   $('#ficha .drawer').addEventListener('click',taskClick);
+  $('#ficha .drawer').addEventListener('change',e=>{const x=e.target.closest('.pdata');if(x)mudarDataPCA(x)});
 }
 
 /* ---------- painel e metas da equipe ---------- */
@@ -1115,7 +1140,7 @@ function carregarPainel(){clearTimeout(painelT);painelT=setTimeout(async()=>{
   if(painelReq)return;painelReq=API('GET','/painel');
   try{S.painel=await painelReq;if(S.view==='painel')vPainel();else if(S.view==='indicadores')vIndicadores()}catch{}finally{painelReq=null}},300)}
 const NIVEL_SAUDE=s=>s>=90?['Exemplar','ex']:s>=75?['Bom','bom']:s>=50?['Em evolução','evo']:['Atenção','aten'];
-const TIPO_EV={tarefa_no_prazo:'concluiu uma tarefa no prazo',tarefa_atrasada:'concluiu uma tarefa atrasada',tarefa_concluida:'concluiu uma tarefa',pendencia:'resolveu uma pendência',etiqueta:'mudou etiquetas',andamento:'registrou um andamento',
+const TIPO_EV={tarefa_no_prazo:'concluiu uma tarefa no prazo',tarefa_atrasada:'concluiu uma tarefa atrasada',tarefa_concluida:'concluiu uma tarefa',pendencia:'resolveu uma pendência',etiqueta:'mudou etiquetas',pca_datas:'alterou datas do PCA',andamento:'registrou um andamento',
   fase:'mudou a fase de um processo',contrato:'atualizou um contrato',agenda:'marcou um evento na agenda',novo_processo:'cadastrou um processo',nova_tarefa:'criou uma tarefa',
   nova_meta:'criou uma meta',meta:'atualizou uma meta',nova_parceria:'cadastrou uma parceria',nova_pessoa:'cadastrou uma pessoa na equipe',novo_registro:'cadastrou um registro',configuracao:'alterou as configurações',backup:'baixou o backup completo',contrato_auto:'teve contrato criado automaticamente (processo em execução)',restauracao:'restaurou um item excluído',desfazer:'desfez uma alteração',exclusao:'excluiu um item',relatorio:'enviou o relatório diário',relatorio_erro:'tentou enviar o relatório diário (falhou)',edicao:'atualizou uma ficha',registro:'registrou no histórico',exclusao:'excluiu um item',reabrir:'reabriu uma tarefa'};
 function gauge(v){const r=52,c=2*Math.PI*r,f=Math.max(0,Math.min(100,v))/100;
@@ -1700,6 +1725,7 @@ const AJUDA=[
   <li>Mostra os itens do PCA 2027 com a data em que cada processo deve começar a ser instruído (início da instrução), a realização prevista e o valor estimado.</li>
   <li><b>Situação:</b> "Previsto", "Começa em breve" (próximos 30 dias), "Início atrasado" (a data já passou e o processo não começou) ou "Iniciado" (há processo ligado ao item numa coluna em andamento ou adiante). É a mesma regra do painel "Processos por situação" em Indicadores.</li>
   <li><b>Abrir o processo:</b> clique no item e use "Abrir processo a partir deste item". O processo nasce na primeira coluna "em andamento" do fluxo (por exemplo, Planejamento), já com setor, tipo e justificativa, e a tarefa do item passa a apontar para ele. Se o processo já existe, use "ligar a um processo que já existe".</li>
+  <li><b>Mudar as datas:</b> clique na data de início da instrução ou de realização prevista, na tabela ou na ficha do item, e escolha a nova data. Ao mudar a realização prevista, o início é recalculado pelo prazo de instrução do item (dá para ajustar o início depois). O prazo da tarefa do item acompanha o novo início, a data que veio da planilha fica anotada embaixo e a ficha do item guarda quem alterou e quando.</li>
   <li>Cada item tem uma tarefa "Iniciar processo" com prazo na data de início, que aparece em Tarefas e no Calendário. Ela nasce sem responsável; quem abrir o processo a partir do item passa a ser o responsável.</li>
   <li>Os itens fora do PCA do ano (renovações com vigência em outros anos, não incluídos e encerrados) ficam no fim da página.</li></ul>`},
  {id:'indicadores',t:'Indicadores',aba:'indicadores',h:`<p>Os indicadores do setor em faixas: <b>Atenção</b> (abaixo de 50), <b>Em evolução</b> (50 a 74), <b>Bom</b> (75 a 89) e <b>Exemplar</b> (90 ou mais). Também mostra quanto cada um variou nos últimos 7 dias e gráficos por coluna do fluxo, urgência, responsável e vigência.</p>`},
