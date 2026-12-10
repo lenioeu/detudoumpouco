@@ -1082,7 +1082,10 @@ function abrirItemPCA(itId){
    ${it.obs?`<section><h4>Observação</h4><p class="pre" style="margin:0">${esc(it.obs)}</p></section>`:''}
    ${tar.length?`<section><h4>Tarefas</h4>${tar.map(taskHTML).join('')}</section>`:''}`);
   if($('#pAbrir'))$('#pAbrir').onclick=e=>{e.preventDefault();abrirFicha(p.id)};
-  const ligarTarefas=async pid=>{const pr=S.proc.get(pid);for(const t of tar)if(t.processo!==pid)await upd('tarefas',t.id,{processo:pid,sei:pr?.sei||t.sei||''},'',null,true)};
+  // A tarefa do item passa a apontar para o processo; sem responsável, fica com quem abriu ou ligou o processo.
+  const ligarTarefas=async pid=>{const pr=S.proc.get(pid);for(const t of tar){const patch={};if(t.processo!==pid){patch.processo=pid;patch.sei=pr?.sei||t.sei||''}
+    if(!t.responsavel&&S.meuNome)patch.responsavel=S.meuNome;
+    if(Object.keys(patch).length)await upd('tarefas',t.id,patch,patch.responsavel?`Responsável: — → ${patch.responsavel} (abriu o processo do PCA)`:'',null,true)}};
   if($('#pNovo'))$('#pNovo').onclick=async e=>{e.target.disabled=true;
     try{const nid=await criar('processos',{...NOVO_PROC(),objeto:it.demanda,setor:it.setor,pca:true,tipo:(it.tipo||'').trim(),demanda:it.justificativa||'',pcaItem:it.id,
       obs:[it.nota&&'Nota do PCA: '+it.nota,it.obs&&'Observação do PCA: '+it.obs].filter(Boolean).join('\n\n')});
@@ -1668,7 +1671,7 @@ const AJUDA=[
   <li>Mostra os itens do PCA 2027 com a data em que cada processo deve começar a ser instruído (início da instrução), a realização prevista e o valor estimado.</li>
   <li><b>Situação:</b> "Previsto", "Começa em breve" (próximos 30 dias), "Início atrasado" (a data já passou e não há processo) ou "Iniciado" (há processo no fluxo ligado ao item).</li>
   <li><b>Abrir o processo:</b> clique no item e use "Abrir processo a partir deste item". O processo nasce na primeira coluna do fluxo, já com setor, tipo e justificativa, e a tarefa do item passa a apontar para ele. Se o processo já existe, use "ligar a um processo que já existe".</li>
-  <li>Cada item tem uma tarefa "Iniciar processo" com prazo na data de início, que aparece em Tarefas e no Calendário.</li>
+  <li>Cada item tem uma tarefa "Iniciar processo" com prazo na data de início, que aparece em Tarefas e no Calendário. Ela nasce sem responsável; quem abrir o processo a partir do item passa a ser o responsável.</li>
   <li>Os itens fora do PCA do ano (renovações com vigência em outros anos, não incluídos e encerrados) ficam no fim da página.</li></ul>`},
  {id:'indicadores',t:'Indicadores',aba:'indicadores',h:`<p>Os indicadores do setor em faixas: <b>Atenção</b> (abaixo de 50), <b>Em evolução</b> (50 a 74), <b>Bom</b> (75 a 89) e <b>Exemplar</b> (90 ou mais). Também mostra quanto cada um variou nos últimos 7 dias e gráficos por coluna do fluxo, urgência, responsável e vigência.</p>`},
  {id:'tabela',t:'Tabela e Excel',aba:'tabela',h:`<ul>
