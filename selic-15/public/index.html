@@ -303,6 +303,14 @@ h1,h2,h3{font-family:var(--serif)}
 @media (max-width:560px){.hb{grid-template-columns:110px minmax(0,1fr) 32px}}
 /* ---- indicadores ---- */
 .kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.sit-seg{margin:-4px 0 12px}
+.sits{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:12px}
+@media (max-width:860px){.sits{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sits>*{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:1px solid var(--line);border-top:4px solid var(--c);background:var(--surface);border-radius:var(--r);padding:10px 12px;font:inherit;color:inherit;min-width:0}
+.sits button{cursor:pointer}.sits button:hover{border-color:var(--accent);border-top-color:var(--c)}
+.sits b{font:600 28px/1 var(--serif)}.sits span{font-weight:600;font-size:13px}.sits small{font-size:12px;color:var(--muted)}
+.sitbar{height:22px;margin-top:4px}
+.filtro-etapa{display:inline-flex;align-items:center;gap:6px;background:var(--accent-soft);color:var(--accent);border-radius:99px;padding:3px 4px 3px 10px;font-size:13px}
 .kpi{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:12px}
 .kpi>div{display:flex;flex-direction:column;gap:2px;min-width:0}.kpi b{font-size:14px}.kpi small{font-size:12px}
 .fx{font-weight:700;font-size:13px}.kpi.aten .fx{color:var(--crit)}.kpi.evo .fx{color:var(--warn)}.kpi.bom .fx,.kpi.ex .fx{color:var(--accent)}
@@ -701,7 +709,8 @@ function vQuadro(){
    <label><input type="checkbox" id="pend" ${S.pend?'checked':''}> Só com pendência</label>
    <span class="urg-leg small muted"><i class="u-baixa"></i>Baixa <i class="u-media"></i>Média <i class="u-urgente"></i>Urgente</span>
   </div>
-  <div class="board" id="board">${FASES.map(([k,n])=>{
+  ${S.etapaF?`<p style="margin:-4px 0 10px"><span class="filtro-etapa">Mostrando só as colunas "${esc((ETAPAS[S.etapaF]||'').split(' (')[0])}" <button class="btn sm" type="button" id="limpaEtapa" aria-label="Mostrar todas as colunas">✕ Mostrar todas</button></span></p>`:''}
+  <div class="board" id="board">${FASES.filter(([k])=>!S.etapaF||etapa(k)===S.etapaF).map(([k,n])=>{
     const cs=ps.filter(p=>faseDe(p)===k); const dob=['concluido','encerrado'].includes(etapa(k)),fold=dob&&!S.abertas[k];
     return `<div class="col ${fold?'fold':''}" data-fase="${k}"><h3><span>${n}</span><small>${cs.length}</small></h3>
      ${fold?`<button class="foldbtn" data-open="${k}">Mostrar ${cs.length} processos</button>`:''}
@@ -712,6 +721,7 @@ function vQuadro(){
   $('#urg').onchange=e=>{S.urg=e.target.value;vQuadro()};
   $('#respF').onchange=e=>{S.respF=e.target.value;vQuadro()};
   $('#etF').onchange=e=>{S.etF=e.target.value;vQuadro()};
+  if($('#limpaEtapa'))$('#limpaEtapa').onclick=()=>{S.etapaF='';vQuadro()};
   $('#pend').onchange=e=>{S.pend=e.target.checked;vQuadro()};
   const b=$('#board');
   b.onclick=e=>{const o=e.target.closest('[data-open]'),c=e.target.closest('[data-close]'),card=e.target.closest('.card');
@@ -1342,7 +1352,21 @@ function vIndicadores(){
   const J=JANELA(),cs=[...S.contr.values()].filter(c=>c.continuidade==='Em execução'),faixa=c=>{const d=c.indeterminado?null:dias(c.vigencia);return d==null?4:d<0?0:d<=30?1:d<=J?2:3};
   const porVig=[['Vigência vencida','var(--crit)'],['Vence em até 30 dias','var(--u-media)'],[`Vence em 31 a ${J} dias`,'var(--s-nao)'],[`Mais de ${J} dias`,'var(--s-ok)'],['Sem data final ou prazo indeterminado','var(--line)']]
     .map(([n,c],i)=>({rotulo:n,partes:[{v:cs.filter(x=>faixa(x)===i).length,cor:c,nome:'contratos'}]}));
+  // Processos por situação: as colunas do fluxo agrupadas pela etapa de cada uma (Configurações → Colunas do fluxo).
+  const SIT=[['nao_iniciado','Não iniciados','#78828a'],['andamento','Em andamento','var(--s-and)'],['execucao','Em execução','var(--brand)'],['concluido','Concluídos','var(--ok)'],['encerrado','Encerrados','var(--s-can)']];
+  const soPca=S.sitPca&&PCA()?.itens?.length,itensPca=soPca?PCA().itens.filter(i=>i.incluido):[];
+  const etapaDe=soPca?it=>{const p=procDoItem(it);return p?etapa(faseDe(p)):'nao_iniciado'}:p=>etapa(faseDe(p));
+  const base=soPca?itensPca:all,nSit=k=>base.filter(x=>etapaDe(x)===k).length,totSit=base.length;
+  const colsDe=k=>COLUNAS.filter(c=>c.etapa===k).map(c=>c.nome);
+  const sub={nao_iniciado:soPca?'sem processo ou ainda na 1ª coluna':'',encerrado:'deserto, fracassado ou cancelado'};
+  const secSit=`<section class="card wide"><div class="card-head"><h2>Processos por situação</h2>${PCA()?.itens?.length?`<div class="seg sit-seg" role="group" aria-label="Quais processos">
+     <button type="button" data-sitpca="0" aria-pressed="${!soPca}">Todos os processos</button><button type="button" data-sitpca="1" aria-pressed="${!!soPca}">Só PCA ${PCA().ano||2027}</button></div>`:''}</div>
+    <p class="muted small" style="margin:0">${soPca?`Os ${totSit} itens do PCA ${PCA().ano||2027}: os que ainda não têm processo contam como não iniciados; os demais seguem a etapa da coluna em que o processo está.`:`Os ${totSit} processos cadastrados, agrupados pela etapa de cada coluna do fluxo. Clique numa situação para ver só essas colunas no fluxo.`}</p>
+    <div class="stack sitbar" role="img" aria-label="${esc(SIT.map(([k,n])=>n+': '+nSit(k)).join('; '))}">${SIT.filter(([k])=>nSit(k)).map(([k,n,c])=>`<i style="width:${nSit(k)/totSit*100}%;background:${c}" data-tip="${esc(n)}: ${nSit(k)} de ${totSit} (${Math.round(nSit(k)/totSit*100)}%)"></i>`).join('')}</div>
+    <div class="sits">${SIT.map(([k,n,c])=>{const v=nSit(k),t=soPca?'div':'button';
+      return `<${t} ${soPca?'':`type="button" data-etapa="${k}" title="Colunas: ${esc(colsDe(k).join(', ')||'nenhuma')}"`} style="--c:${c}"><b>${v}</b><span>${n}</span><small>${totSit?Math.round(v/totSit*100):0}% do total${sub[k]?' · '+sub[k]:''}</small></${t}>`}).join('')}</div></section>`;
   $('#main').innerHTML=`<div class="dash">
+   ${secSit}
    <section class="card wide"><h2>Indicadores do setor</h2><div class="kpis">${kpis.map(([n,v,sub,d])=>{const [fx,cl]=FAIXA(v);
      return `<div class="kpi ${cl}">${anel(v,cl)}<div><b>${esc(n)}</b><span class="fx">${fx}</span><small class="muted">${esc(sub)}</small>${d}</div></div>`}).join('')}</div>
     <p class="muted small" style="margin:10px 0 0">Faixas: Atenção (abaixo de 50) · Em evolução (50 a 74) · Bom (75 a 89) · Exemplar (90 ou mais).</p></section>
@@ -1354,7 +1378,9 @@ function vIndicadores(){
    <section class="card half"><h2>Contratos por situação da vigência</h2>${barrasH(porVig)}</section>
   </div>`;
   const m=$('#main');ligarDica(m);
-  m.onclick=e=>{const c=e.target.closest('[data-col]');if(c){S.q='';location.hash='#quadro'}};
+  m.onclick=e=>{const sp=e.target.closest('[data-sitpca]');if(sp){S.sitPca=sp.dataset.sitpca==='1';return vIndicadores()}
+    const et=e.target.closest('[data-etapa]');if(et){S.q='';S.etapaF=et.dataset.etapa;S.abertas={};COLUNAS.forEach(c=>{if(c.etapa===S.etapaF)S.abertas[c.id]=true});location.hash='#quadro';return}
+    const c=e.target.closest('[data-col]');if(c){S.q='';location.hash='#quadro'}};
 }
 
 /* ---------- parcerias ---------- */
