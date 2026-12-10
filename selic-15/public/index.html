@@ -183,6 +183,21 @@ th.sort[aria-sort="descending"]::after{content:" ▼"}
 .legendp i{width:12px;height:12px;border-radius:3px;display:inline-block}
 .legendp b{font-variant-numeric:tabular-nums}
 .pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;margin-top:14px;align-items:start}
+.pk{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.pk button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:var(--r);padding:8px 10px;cursor:pointer}
+.pk button.sel{outline:2px solid var(--accent)}
+.pk b{font:600 24px/1 var(--serif)}.pk span{font-size:12px;color:var(--muted)}
+.meses{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:6px;align-items:end}
+.mcol{display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;padding:4px 0;border-radius:6px;cursor:pointer;font:inherit;color:inherit;min-width:0}
+.mcol:hover,.mcol.sel{background:var(--accent-soft)}
+.mcol .mbar{height:110px;width:70%;max-width:34px;display:flex;flex-direction:column-reverse;background:var(--sunk);border-radius:4px;overflow:hidden}
+.mcol .mbar i{display:block;width:100%}
+.mcol b{font-size:13px;min-height:1.2em}.mcol>span:last-child{font-size:11px;color:var(--muted);white-space:nowrap}
+.mcol.agora>span:last-child{color:var(--ink);font-weight:700}
+@media (max-width:640px){.meses{grid-template-columns:repeat(7,minmax(0,1fr))}.mcol .mbar{height:70px}}
+.ptab{min-width:860px}
+.dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px 16px;margin:0}
+.dl dt{font-size:12px;color:var(--muted)}.dl dd{margin:0;font-weight:500}
 .pbox{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
 .pbox h3{font:600 17px var(--serif);margin:0 0 4px}
 .pbox>p{margin:0 0 12px;color:var(--muted);font-size:13px}
@@ -980,32 +995,102 @@ function abrirEvento(id,novo){
 const grupoDe=f=>({nao_iniciado:'nao',andamento:'and',execucao:'ok',concluido:'ok',encerrado:'can'})[etapa(CMETA[f]?f:COLUNAS[0].id)]||'nao';
 const GNOME={ok:'Realizado ou em execução',and:'Em andamento',nao:'Não iniciado',can:'Deserto, fracassado ou cancelado'};
 const GK=['ok','and','nao','can'];
+/* ---------- PCA 2027: itens do plano (config/pca2027), início previsto da instrução e vínculo com processos ---------- */
+const PCA=()=>S.config.get('pca2027')||null;
+const brl=v=>v==null?'—':v.toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:v%1?2:0});
+const procDoItem=it=>[...S.proc.values()].find(p=>p.pcaItem===it.id);
+const itemDoProc=p=>p.pcaItem?(PCA()?.itens||[]).find(i=>i.id===p.pcaItem):null;
+function sitItem(it){const p=procDoItem(it);if(p)return{k:'ini',n:'Iniciado',t:FNOME[faseDe(p)]||'',p};
+  const d=dias(it.inicio);if(d==null)return{k:'fut',n:'Sem data'};
+  return d<0?{k:'atr',n:'Início atrasado',t:`${-d} dia${d===-1?'':'s'} de atraso`}:d<=30?{k:'prox',n:'Começa em breve',t:d?`em ${d} dia${d>1?'s':''}`:'hoje'}:{k:'fut',n:'Previsto',t:`em ${d} dias`}}
+const SIT_COR={ini:'var(--s-ok)',atr:'var(--crit)',prox:'var(--warn)',fut:'var(--s-and)'};
+const SIT_CHIP={ini:'ok',atr:'crit',prox:'warn',fut:''};
+const MESES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 function vPCA(){
-  const all=[...S.proc.values()],pca=all.filter(p=>p.pca===true),fora=all.filter(p=>p.pca===false),sem=all.filter(p=>p.pca==null);
-  const cnt=l=>{const c={ok:0,and:0,nao:0,can:0};l.forEach(p=>c[grupoDe(p.fase)||'nao']++);return c};
-  const c=cnt(pca),n=pca.length,pct=n?Math.round(c.ok/n*100):0;
-  const bar=(cc,tot)=>`<div class="stack" role="img" aria-label="${esc(GK.map(k=>GNOME[k]+': '+cc[k]).join('; '))}">${GK.filter(k=>cc[k]).map(k=>`<i style="width:${cc[k]/tot*100}%;background:var(--s-${k})" data-tip="${esc(GNOME[k])}: ${cc[k]} de ${tot}"></i>`).join('')}</div>`;
-  const ps=new Map();pca.forEach(p=>{const s=p.setor||'Não informado';if(!ps.has(s))ps.set(s,[]);ps.get(s).push(p)});
-  const setores=[...ps].sort((a,b)=>(a[0]==='Não informado')-(b[0]==='Não informado')||b[1].length-a[1].length);
-  const nao=pca.filter(p=>grupoDe(p.fase)==='nao'),cof=all.filter(p=>p.coffito&&['and','nao'].includes(grupoDe(p.fase)||'nao'));
-  const li=l=>l.length?`<ul class="plist">${l.sort((a,b)=>(a.objeto||'').localeCompare(b.objeto||'')).map(p=>`<li data-id="${esc(p.id)}" tabindex="0"><span>${esc(p.objeto)}</span><span class="chip">${esc(p.setor||FNOME[faseDe(p)]||'')}</span></li>`).join('')}</ul>`:'<p class="muted">Nenhum.</p>';
+  const P=PCA();
+  if(!P?.itens?.length){$('#main').innerHTML='<div class="empty">O PCA 2027 ainda não foi carregado.</div>';return}
+  const F=S.pf||(S.pf={q:'',setor:'',sit:''}),ano=P.ano||2027;
+  const inc=P.itens.filter(i=>i.incluido),fora=P.itens.filter(i=>!i.incluido);
+  const com=inc.map(it=>({it,s:sitItem(it)}));
+  const n=inc.length,cnt=k=>com.filter(x=>x.s.k===k).length,nIni=cnt('ini'),pct=n?Math.round(nIni/n*100):0;
+  const total=inc.reduce((a,i)=>a+(i.valor||0),0);
+  // início da instrução por mês
+  const bk=[{k:'antes',r:`Até dez/${String(ano-1).slice(2)}`},...MESES.map((m,i)=>({k:`${ano}-${String(i+1).padStart(2,'0')}`,r:m}))];
+  const bucket=it=>!it.inicio?null:it.inicio<`${ano}-01-01`?'antes':it.inicio.slice(0,7);
+  const max=Math.max(1,...bk.map(b=>com.filter(x=>bucket(x.it)===b.k).length));
+  const mesHoje=isoOf(hoje()).slice(0,7);
+  const colunas=bk.map(b=>{const l=com.filter(x=>bucket(x.it)===b.k);
+    return `<button type="button" class="mcol ${F.mes===b.k?'sel':''} ${b.k===mesHoje?'agora':''}" data-mes="${b.k}" aria-label="${esc(b.r)}: ${l.length} início(s)">
+     <span class="mbar">${['ini','atr','prox','fut'].map(k=>{const v=l.filter(x=>x.s.k===k).length;return v?`<i style="height:${v/max*100}%;background:${SIT_COR[k]}" title="${v}"></i>`:''}).join('')}</span>
+     <b>${l.length||''}</b><span>${b.r}</span></button>`}).join('');
+  const setores=[...new Set(inc.map(i=>i.setor))].sort();
+  const rows=com.filter(({it,s})=>(!F.setor||it.setor===F.setor)&&(!F.sit||s.k===F.sit)&&(!F.mes||bucket(it)===F.mes)
+     &&(!F.q||norm([it.demanda,it.justificativa,it.setor,it.tipo,it.obs,it.nota].join(' ')).includes(norm(F.q))))
+    .sort((a,b)=>(a.it.inicio||'9').localeCompare(b.it.inicio||'9')||a.it.demanda.localeCompare(b.it.demanda,'pt-BR'));
+  const op=(v,t,c)=>`<option value="${esc(v)}" ${v===c?'selected':''}>${esc(t)}</option>`;
   $('#main').innerHTML=`<div class="pca">
-   <div class="hero"><div><div class="big">${pct}<small>%</small></div><p>do PCA 2026 realizado ou em execução: ${c.ok} de ${n} itens</p></div>
-    <div>${n?bar(c,n):''}<div class="legendp">${GK.map(k=>`<span><i style="background:var(--s-${k})"></i>${GNOME[k]} <b>${c[k]}</b></span>`).join('')}</div>
-     <p style="margin-top:10px;font-size:13px">Além do plano: ${fora.length} processos fora do PCA${sem.length?` e ${sem.length} sem essa informação`:''}.</p></div></div>
-   <div class="pgrid">
-    <div class="pbox"><h3>Por setor demandante</h3><p>${pca.filter(p=>p.setor).length} de ${n} itens do PCA têm o setor preenchido. Complete na ficha do processo para este quadro ficar fiel.</p>
-     ${setores.map(([s,l])=>`<div class="srow"><span>${esc(s)}</span>${bar(cnt(l),l.length)}<span class="tot">${l.length}</span></div>`).join('')}</div>
-    <div class="pbox"><h3>Não iniciados (${nao.length})</h3><p>Itens do PCA ainda na fase "Previsto".</p>${li(nao)}</div>
-    <div class="pbox"><h3>Dependem do COFFITO (${cof.length})</h3><p>Conduzidos com apoio do Federal e ainda não concluídos.</p>${li(cof)}</div>
-    <div class="pbox"><h3>Fora do PCA (${fora.length})</h3><p>Contratações feitas sem previsão no plano. Servem de referência para o PCA 2027.</p>${li(fora)}</div>
-   </div></div>`;
-  const m=$('#main');let tip=document.querySelector('.ptip');if(!tip){tip=document.createElement('div');tip.className='ptip';tip.hidden=true;document.body.appendChild(tip)}
-  m.onpointermove=e=>{const t=e.target.closest('[data-tip]');if(!t){tip.hidden=true;return}tip.textContent=t.dataset.tip;tip.hidden=false;
-    tip.style.left=Math.min(innerWidth-tip.offsetWidth-8,e.clientX+12)+'px';tip.style.top=(e.clientY+16)+'px'};
-  m.onpointerleave=()=>{tip.hidden=true};
-  m.onclick=e=>{const r=e.target.closest('li[data-id]');if(r)abrirFicha(r.dataset.id)};
-  m.onkeydown=e=>{const r=e.target.closest('li[data-id]');if(r&&e.key==='Enter')abrirFicha(r.dataset.id)};
+   <div class="hero"><div><div class="big">${pct}<small>%</small></div><p>do PCA ${ano} com processo iniciado: ${nIni} de ${n} itens</p></div>
+    <div><div class="pk">
+      <button type="button" data-sit="atr" class="${F.sit==='atr'?'sel':''}"><b style="color:var(--crit)">${cnt('atr')}</b><span>com início atrasado</span></button>
+      <button type="button" data-sit="prox" class="${F.sit==='prox'?'sel':''}"><b style="color:var(--warn)">${cnt('prox')}</b><span>começam nos próximos 30 dias</span></button>
+      <button type="button" data-sit="fut" class="${F.sit==='fut'?'sel':''}"><b style="color:var(--s-and)">${cnt('fut')}</b><span>previstos para depois</span></button>
+      <button type="button" data-sit="ini" class="${F.sit==='ini'?'sel':''}"><b style="color:var(--s-ok)">${nIni}</b><span>já iniciados</span></button></div>
+     <p style="margin-top:10px;font-size:13px">Valor estimado dos ${n} itens: <b>${brl(total)}</b>. Fonte: ${esc(P.fonte||'planilha do PCA')}, carregada em ${br(P.importadoEm)}.</p></div></div>
+   <div class="pbox" style="margin-top:14px"><h3>Início da instrução por mês</h3><p>Quando cada processo deve ser aberto, pela data de início calculada no PCA. Clique num mês para filtrar a lista.</p>
+    <div class="meses">${colunas}</div>
+    <div class="legendp">${[['ini','Iniciado'],['atr','Início atrasado'],['prox','Próximos 30 dias'],['fut','Previsto']].map(([k,t])=>`<span><i style="background:${SIT_COR[k]}"></i>${t}</span>`).join('')}</div></div>
+   <div class="bar" style="margin-top:14px"><input type="search" id="pq" placeholder="Buscar demanda, justificativa ou observação" value="${esc(F.q)}" aria-label="Buscar no PCA">
+    <select id="psetor" aria-label="Setor">${op('','Todos os setores',F.setor)}${setores.map(x=>op(x,x,F.setor)).join('')}</select>
+    <select id="psit" aria-label="Situação">${op('','Todas as situações',F.sit)}${[['atr','Início atrasado'],['prox','Próximos 30 dias'],['fut','Previstos para depois'],['ini','Já iniciados']].map(([k,t])=>op(k,t,F.sit)).join('')}</select>
+    ${F.q||F.setor||F.sit||F.mes?'<button class="btn sm" type="button" id="plimpar">Limpar filtros</button>':''}<span class="muted small">${rows.length} de ${n} itens</span></div>
+   <div class="tbl"><table class="ptab"><thead><tr><th>Início da instrução</th><th>Demanda</th><th>Setor</th><th>Realização prevista</th><th class="num">Valor estimado</th><th>Situação</th></tr></thead><tbody>
+    ${rows.map(({it,s})=>`<tr class="click" data-it="${esc(it.id)}"><td class="sei" style="white-space:nowrap">${br(it.inicio)}</td>
+      <td style="min-width:260px"><b>${esc(it.demanda)}</b><br><span class="muted small">${esc([it.tipo,it.complexidade&&'complexidade '+it.complexidade.toLowerCase(),it.prazoInstrucao&&it.prazoInstrucao+' dias de instrução'].filter(Boolean).join(' · '))}</span></td>
+      <td><span class="chip acc">${esc(it.setor)}</span></td><td class="sei" style="white-space:nowrap">${it.previsao?br(it.previsao):esc(it.previsaoTexto||'—')}</td>
+      <td class="num">${it.valor?brl(it.valor):'—'}</td>
+      <td><span class="chip ${SIT_CHIP[s.k]}">${s.n}</span>${s.t?`<br><span class="muted small">${esc(s.t)}</span>`:''}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">Nenhum item com esses filtros.</td></tr>'}</tbody></table></div>
+   ${fora.length?`<details class="pbox" style="margin-top:14px"><summary><b>Fora do PCA ${ano} (${fora.length})</b> · renovações com vigência em outros anos, itens não incluídos e encerrados</summary>
+    <ul class="plist" style="margin-top:8px">${fora.map(it=>`<li data-it="${esc(it.id)}" tabindex="0"><span>${esc(it.demanda)}</span><span class="chip">${esc(it.setor)} · ${esc(it.motivoFora)}</span></li>`).join('')}</ul></details>`:''}
+  </div>`;
+  const pq=$('#pq');pq.oninput=()=>{F.q=pq.value;const c=pq.selectionStart;vPCA();const x=$('#pq');x.focus();x.setSelectionRange(c,c)};
+  $('#psetor').onchange=e=>{F.setor=e.target.value;vPCA()};$('#psit').onchange=e=>{F.sit=e.target.value;vPCA()};
+  if($('#plimpar'))$('#plimpar').onclick=()=>{S.pf={q:'',setor:'',sit:''};vPCA()};
+  const m=$('#main');
+  m.onclick=e=>{const a=e.target.closest('[data-sit]');if(a){F.sit=F.sit===a.dataset.sit?'':a.dataset.sit;return vPCA()}
+    const b=e.target.closest('[data-mes]');if(b){F.mes=F.mes===b.dataset.mes?'':b.dataset.mes;return vPCA()}
+    const r=e.target.closest('[data-it]');if(r)abrirItemPCA(r.dataset.it)};
+  m.onkeydown=e=>{const r=e.target.closest('li[data-it]');if(r&&e.key==='Enter')abrirItemPCA(r.dataset.it)};
+}
+function abrirItemPCA(itId){
+  const it=(PCA()?.itens||[]).find(i=>i.id===itId);if(!it)return;S.ficha={tipo:'pca',id:itId};
+  const s=sitItem(it),p=s.p,procs=[...S.proc.values()].filter(x=>!x.pcaItem||x.pcaItem===it.id).sort((a,b)=>(a.objeto||'').localeCompare(b.objeto||'','pt-BR'));
+  const tar=[...S.tar.values()].filter(t=>t.pcaItem===it.id);
+  const campo=(r,v)=>v?`<div><dt>${r}</dt><dd>${v}</dd></div>`:'';
+  shell(`<button class="btn sm close" type="button">Fechar</button><span class="sei">PCA ${PCA().ano||2027} · ${esc(it.setor)}${it.num?' · item '+esc(it.num):''}</span><h2>${esc(it.demanda)}</h2>
+   <div class="chips">${it.incluido?`<span class="chip ${SIT_CHIP[s.k]}">${s.n}${s.t?' · '+esc(s.t):''}</span>`:`<span class="chip">${esc(it.motivoFora)}</span>`}</div>
+   <section><h4>Processo</h4>${p?`<p>Vinculado ao processo <a href="#" id="pAbrir"><b>${esc(p.objeto)}</b></a> <span class="sei">${esc(p.sei||'sem SEI')}</span>, hoje em "${esc(FNOME[faseDe(p)]||'')}".</p>
+     ${S.write?'<button class="btn sm" type="button" id="pDesv">Desfazer o vínculo</button>':''}`
+    :it.incluido?`<p class="muted small" style="margin-top:0">O item conta como iniciado quando houver um processo no fluxo ligado a ele.</p>
+     ${S.write?`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end"><button class="btn pri" type="button" id="pNovo">Abrir processo a partir deste item</button>
+      <label class="small muted" style="display:flex;flex-direction:column;gap:4px;flex:1 1 240px">ou ligar a um processo que já existe<select id="pVinc"><option value="">Escolha o processo…</option>${procs.map(x=>`<option value="${esc(x.id)}">${esc((x.objeto||'').slice(0,80))}${x.sei?' · '+esc(x.sei):''}</option>`).join('')}</select></label></div>`:''}`
+    :'<p class="muted">Este item não faz parte do PCA deste ano.</p>'}<span id="pmsg" class="muted small"></span></section>
+   <section><h4>Datas e valor</h4><dl class="dl">${campo('Início da instrução',br(it.inicio))}${campo('Realização prevista',it.previsao?br(it.previsao):esc(it.previsaoTexto))}
+    ${campo('Previsão original',esc(/^\d{4}-/.test(it.previsaoOriginal||'')?br(it.previsaoOriginal):it.previsaoOriginal||''))}${campo('Prazo de instrução',it.prazoInstrucao?it.prazoInstrucao+' dias':'')}
+    ${campo('Valor estimado anual',it.valor!=null?brl(it.valor):'')}${campo('Tipo',esc(it.tipo))}${campo('Classificação',esc(it.classificacao))}${campo('Complexidade',esc(it.complexidade))}${campo('Setor demandante',esc(it.setorNome||it.setor))}</dl></section>
+   ${it.nota?`<section><h4>Nota da redistribuição das datas</h4><p class="pre" style="margin:0">${esc(it.nota)}</p></section>`:''}
+   ${it.justificativa?`<section><h4>Justificativa da demanda</h4><p class="pre" style="margin:0">${esc(it.justificativa)}</p></section>`:''}
+   ${it.obs?`<section><h4>Observação</h4><p class="pre" style="margin:0">${esc(it.obs)}</p></section>`:''}
+   ${tar.length?`<section><h4>Tarefas</h4>${tar.map(taskHTML).join('')}</section>`:''}`);
+  if($('#pAbrir'))$('#pAbrir').onclick=e=>{e.preventDefault();abrirFicha(p.id)};
+  const ligarTarefas=async pid=>{const pr=S.proc.get(pid);for(const t of tar)if(t.processo!==pid)await upd('tarefas',t.id,{processo:pid,sei:pr?.sei||t.sei||''},'',null,true)};
+  if($('#pNovo'))$('#pNovo').onclick=async e=>{e.target.disabled=true;
+    try{const nid=await criar('processos',{...NOVO_PROC(),objeto:it.demanda,setor:it.setor,pca:true,tipo:(it.tipo||'').trim(),demanda:it.justificativa||'',pcaItem:it.id,
+      obs:[it.nota&&'Nota do PCA: '+it.nota,it.obs&&'Observação do PCA: '+it.obs].filter(Boolean).join('\n\n')});
+      await ligarTarefas(nid);abrirFicha(nid)}catch(er){$('#pmsg').textContent='Não foi possível abrir o processo ('+(er.message||er.code)+').';e.target.disabled=false}};
+  if($('#pVinc'))$('#pVinc').onchange=async e=>{const pid=e.target.value;if(!pid)return;
+    if(await upd('processos',pid,{pcaItem:it.id,pca:true},`Ligado ao item do PCA ${PCA().ano||2027}: ${it.demanda}`,'edicao')){await ligarTarefas(pid);abrirItemPCA(it.id)}};
+  if($('#pDesv'))$('#pDesv').onclick=async()=>{if(await upd('processos',p.id,{pcaItem:null},`Desligado do item do PCA: ${it.demanda}`,'edicao'))abrirItemPCA(it.id)};
+  $('#ficha .drawer').addEventListener('click',taskClick);
 }
 
 /* ---------- painel e metas da equipe ---------- */
@@ -1579,7 +1664,12 @@ const AJUDA=[
   <li><b>Pizzas:</b> em quantos % dos contratos cada servidor é gestor ou fiscal. A fatia cinza-clara mostra os contratos ainda sem designação.</li>
   <li><b>Sem designação:</b> lista dos processos ativos sem gestor ou fiscal. Para designar, abra a ficha do processo.</li></ul>`},
  {id:'parcerias',t:'Parcerias',aba:'parcerias',h:`<p>Tabela de parceiros: credenciamentos, convênios e acordos. Use "+ Nova parceria" para cadastrar. A situação mostra se está vigente, perto de vencer ou vencida.</p>`},
- {id:'pca',t:'Painel do PCA',aba:'pca',h:`<p>Mostra quanto do Plano de Contratações Anual já foi realizado, por setor demandante, o que ainda não começou, o que depende do COFFITO e o que foi contratado fora do plano. Para o gráfico por setor ficar fiel, informe o setor na ficha de cada processo.</p>`},
+ {id:'pca',t:'Painel do PCA',aba:'pca',h:`<ul>
+  <li>Mostra os itens do PCA 2027 com a data em que cada processo deve começar a ser instruído (início da instrução), a realização prevista e o valor estimado.</li>
+  <li><b>Situação:</b> "Previsto", "Começa em breve" (próximos 30 dias), "Início atrasado" (a data já passou e não há processo) ou "Iniciado" (há processo no fluxo ligado ao item).</li>
+  <li><b>Abrir o processo:</b> clique no item e use "Abrir processo a partir deste item". O processo nasce na primeira coluna do fluxo, já com setor, tipo e justificativa, e a tarefa do item passa a apontar para ele. Se o processo já existe, use "ligar a um processo que já existe".</li>
+  <li>Cada item tem uma tarefa "Iniciar processo" com prazo na data de início, que aparece em Tarefas e no Calendário.</li>
+  <li>Os itens fora do PCA do ano (renovações com vigência em outros anos, não incluídos e encerrados) ficam no fim da página.</li></ul>`},
  {id:'indicadores',t:'Indicadores',aba:'indicadores',h:`<p>Os indicadores do setor em faixas: <b>Atenção</b> (abaixo de 50), <b>Em evolução</b> (50 a 74), <b>Bom</b> (75 a 89) e <b>Exemplar</b> (90 ou mais). Também mostra quanto cada um variou nos últimos 7 dias e gráficos por coluna do fluxo, urgência, responsável e vigência.</p>`},
  {id:'tabela',t:'Tabela e Excel',aba:'tabela',h:`<ul>
   <li>A aba Tabela mostra todos os processos em linhas. Clique no título de uma coluna para ordenar e use os filtros.</li>
@@ -1719,8 +1809,10 @@ function renderFichaDyn(){
   const cs=[...S.contr.values()].filter(c=>c.processo===p.id);
   const ts=[...S.tar.values()].filter(t=>t.processo===p.id);
   $('#fdyn-top').innerHTML=`<div class="chips"><span class="chip acc">${esc(FNOME[faseDe(p)]||p.fase)}</span>${p.setor?`<span class="chip">${esc(p.setor)}</span>`:''}</div>
+   ${itemDoProc(p)?`<section><h4>Item do PCA ${PCA()?.ano||2027}</h4><a href="#" id="fPca">${esc(itemDoProc(p).demanda)}</a> <span class="muted small">· início da instrução previsto para ${br(itemDoProc(p).inicio)}</span></section>`:''}
    <section><h4>Etiquetas</h4><div class="chips" id="fEts">${etToggleHTML(p,'processos')}</div>
     ${S.write&&ETIQUETAS().length?'<p class="muted small" style="margin:8px 0 0">Clique para marcar ou desmarcar. A mudança é salva na hora e fica no histórico.</p>':''}</section>`;
+  if($('#fPca'))$('#fPca').onclick=e=>{e.preventDefault();abrirItemPCA(p.pcaItem)};
   $('#fEts').onclick=e=>{const b=e.target.closest('[data-et]');if(!b||!S.write)return;b.disabled=true;etAlternar('processos',p.id,b.dataset.et,'processos')};
   $('#fdyn').innerHTML=`
    ${(p.alertas||[]).length?`<section><h4>Pendências a conferir</h4><ul class="list">${p.alertas.map((a,i)=>`<li><span>⚠ ${esc(a)}</span><button class="btn sm" type="button" data-res="${i}" ${S.write?'':'disabled'}>Resolvido</button></li>`).join('')}</ul></section>`:''}

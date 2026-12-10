@@ -19,7 +19,7 @@ Endereço: `https://selic-15.leniogoularte.workers.dev` (protegido por login).
 | Gestores e fiscais | Gráfico de processos ativos por pessoa, pizzas com o % dos contratos de cada gestor e fiscal, quem acompanha cada processo e o que está sem designação |
 | Parcerias | Tabela de parceiros: credenciamentos, convênios e acordos, com vigência e contato |
 | Como usar? | Ajuda do sistema: como usar cada aba, avisos e Desfazer, indicador de conexão e perguntas frequentes, com busca |
-| Painel do PCA | Previsto × realizado, por setor, dependências do COFFITO e o que foi feito fora do plano |
+| Painel do PCA | Itens do PCA 2027 com início previsto da instrução, gráfico por mês, situação de cada item (previsto, em breve, atrasado, iniciado) e abertura do processo a partir do item |
 | Configurações | Só administradores: colunas do fluxo, usuários e níveis de acesso, equipe, setores demandantes, etiquetas e parâmetros |
 
 ## Como funciona
@@ -114,6 +114,11 @@ Identidade visual conforme o manual de marca do Sistema COFFITO/CREFITOs: verdes
 - Descartados pelo usuário: "Minha mesa" e "Próximo passo". No lugar do próximo passo entraram as **etiquetas** configuráveis.
 - **Etiquetas dos processos:** o administrador cria, renomeia, escolhe a cor (8 opções), reordena e remove em Configurações → Etiquetas (`config/etiquetas`). O Editor marca e desmarca na ficha, com um clique; cada mudança vai para o histórico do processo. Aparecem no cartão do fluxo (até 3, depois "+N"), na Tabela, no filtro "Todas as etiquetas" do fluxo e da Tabela e na busca. **Não entram nas exportações para Excel nem nos Indicadores**, por decisão do usuário. Iniciais: Aguardando setor demandante, Aguardando jurídico, Pesquisa de preços, Impugnação ou recurso e Prioridade da presidência. Remover uma etiqueta não apaga o vínculo gravado no processo, só deixa de exibi-lo, e por isso o Desfazer restaura tudo.
 - **Etiquetas dos contratos:** lista separada da dos processos, em Configurações → Etiquetas de contratos (`config/etiquetasContratos`), com o mesmo funcionamento. São marcadas na ficha do contrato e aparecem só na aba Contratos (lista, filtro "Etiqueta" e busca) e na busca geral. Também ficam fora do Excel e dos Indicadores. Iniciais: Renovação, Aditivo, Reajuste ou repactuação, Notificação à contratada, Sanção e Rescisão. Como contrato não tem histórico próprio, a mudança fica no Histórico de atividades.
+
+### PCA 2027
+- Os itens ficam em `config/pca2027` (carregados da planilha "PCA_2027_datas_previstas", com início da instrução, realização prevista, valor, complexidade e notas). Os dados ficam só no D1, não neste repositório.
+- O processo aberto a partir do item guarda `pcaItem` com o id do item. O item conta como iniciado quando existe processo ligado a ele. As tarefas "Iniciar processo (PCA 2027)" também guardam `pcaItem` e passam a apontar para o processo quando ele é aberto.
+- A visão antiga do PCA 2026 (previsto × realizado por setor) foi substituída. O campo "Previsto no PCA" da ficha continua existindo.
 
 ### Regras e decisões já tomadas
 - Todo contrato pertence a um processo, o que o servidor confere. O contrato nasce sozinho quando o processo entra numa coluna de etapa "Em execução".
