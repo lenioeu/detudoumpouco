@@ -1010,9 +1010,12 @@ const PCA=()=>S.config.get('pca2027')||null;
 const brl=v=>v==null?'—':v.toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:v%1?2:0});
 const procDoItem=it=>[...S.proc.values()].find(p=>p.pcaItem===it.id);
 const itemDoProc=p=>p.pcaItem?(PCA()?.itens||[]).find(i=>i.id===p.pcaItem):null;
-function sitItem(it){const p=procDoItem(it);if(p)return{k:'ini',n:'Iniciado',t:FNOME[faseDe(p)]||'',p};
-  const d=dias(it.inicio);if(d==null)return{k:'fut',n:'Sem data'};
-  return d<0?{k:'atr',n:'Início atrasado',t:`${-d} dia${d===-1?'':'s'} de atraso`}:d<=30?{k:'prox',n:'Começa em breve',t:d?`em ${d} dia${d>1?'s':''}`:'hoje'}:{k:'fut',n:'Previsto',t:`em ${d} dias`}}
+// Iniciado = há processo ligado ao item e ele já saiu da etapa "Não iniciado" (mesma regra do painel de Indicadores).
+function sitItem(it){const p=procDoItem(it);if(p&&etapa(faseDe(p))!=='nao_iniciado')return{k:'ini',n:'Iniciado',t:FNOME[faseDe(p)]||'',p};
+  const d=dias(it.inicio),obs=p?` · processo aberto, ainda em "${FNOME[faseDe(p)]||''}"`:'';if(d==null)return{k:'fut',n:'Sem data',t:obs.slice(3),p};
+  return d<0?{k:'atr',n:'Início atrasado',t:`${-d} dia${d===-1?'':'s'} de atraso${obs}`,p}:d<=30?{k:'prox',n:'Começa em breve',t:(d?`em ${d} dia${d>1?'s':''}`:'hoje')+obs,p}:{k:'fut',n:'Previsto',t:`em ${d} dias${obs}`,p}}
+// Coluna em que nasce o processo aberto a partir do item: a primeira de etapa "Em andamento".
+const colInicioPCA=()=>(COLUNAS.find(c=>c.etapa==='andamento')||COLUNAS[0]).id;
 const SIT_COR={ini:'var(--s-ok)',atr:'var(--crit)',prox:'var(--warn)',fut:'var(--s-and)'};
 const SIT_CHIP={ini:'ok',atr:'crit',prox:'warn',fut:''};
 const MESES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
@@ -1080,7 +1083,7 @@ function abrirItemPCA(itId){
    <div class="chips">${it.incluido?`<span class="chip ${SIT_CHIP[s.k]}">${s.n}${s.t?' · '+esc(s.t):''}</span>`:`<span class="chip">${esc(it.motivoFora)}</span>`}</div>
    <section><h4>Processo</h4>${p?`<p>Vinculado ao processo <a href="#" id="pAbrir"><b>${esc(p.objeto)}</b></a> <span class="sei">${esc(p.sei||'sem SEI')}</span>, hoje em "${esc(FNOME[faseDe(p)]||'')}".</p>
      ${S.write?'<button class="btn sm" type="button" id="pDesv">Desfazer o vínculo</button>':''}`
-    :it.incluido?`<p class="muted small" style="margin-top:0">O item conta como iniciado quando houver um processo no fluxo ligado a ele.</p>
+    :it.incluido?`<p class="muted small" style="margin-top:0">O item conta como iniciado quando houver um processo ligado a ele numa coluna em andamento ou adiante.</p>
      ${S.write?`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end"><button class="btn pri" type="button" id="pNovo">Abrir processo a partir deste item</button>
       <label class="small muted" style="display:flex;flex-direction:column;gap:4px;flex:1 1 240px">ou ligar a um processo que já existe<select id="pVinc"><option value="">Escolha o processo…</option>${procs.map(x=>`<option value="${esc(x.id)}">${esc((x.objeto||'').slice(0,80))}${x.sei?' · '+esc(x.sei):''}</option>`).join('')}</select></label></div>`:''}`
     :'<p class="muted">Este item não faz parte do PCA deste ano.</p>'}<span id="pmsg" class="muted small"></span></section>
@@ -1097,7 +1100,7 @@ function abrirItemPCA(itId){
     if(!t.responsavel&&S.meuNome)patch.responsavel=S.meuNome;
     if(Object.keys(patch).length)await upd('tarefas',t.id,patch,patch.responsavel?`Responsável: — → ${patch.responsavel} (abriu o processo do PCA)`:'',null,true)}};
   if($('#pNovo'))$('#pNovo').onclick=async e=>{e.target.disabled=true;
-    try{const nid=await criar('processos',{...NOVO_PROC(),objeto:it.demanda,setor:it.setor,pca:true,tipo:(it.tipo||'').trim(),demanda:it.justificativa||'',pcaItem:it.id,
+    try{const nid=await criar('processos',{...NOVO_PROC(),fase:colInicioPCA(),objeto:it.demanda,setor:it.setor,pca:true,tipo:(it.tipo||'').trim(),demanda:it.justificativa||'',pcaItem:it.id,
       obs:[it.nota&&'Nota do PCA: '+it.nota,it.obs&&'Observação do PCA: '+it.obs].filter(Boolean).join('\n\n')});
       await ligarTarefas(nid);abrirFicha(nid)}catch(er){$('#pmsg').textContent='Não foi possível abrir o processo ('+(er.message||er.code)+').';e.target.disabled=false}};
   if($('#pVinc'))$('#pVinc').onchange=async e=>{const pid=e.target.value;if(!pid)return;
@@ -1331,7 +1334,7 @@ function linhaTendencia(h){
 }
 function vIndicadores(){
   const P=S.painel;if(!P){$('#main').innerHTML='<div class="empty">Calculando os indicadores…</div>';carregarPainel();return}
-  const all=[...S.proc.values()],pca=all.filter(p=>p.pca===true),pcaOk=pca.filter(p=>['execucao','concluido'].includes(etapa(p.fase))).length;
+  const all=[...S.proc.values()],pca=(PCA()?.itens||[]).filter(i=>i.incluido),pcaOk=pca.filter(i=>{const p=procDoItem(i);return p&&['execucao','concluido'].includes(etapa(faseDe(p)))}).length;
   const h=P.historico||[],ant=h.length>7?h[h.length-8]:h[0];
   const delta=(atual,antes,menorMelhor)=>{if(antes==null||h.length<2)return '';const d=atual-antes;if(!d)return '<span class="dl">= estável</span>';
     const bom=menorMelhor?d<0:d>0;return `<span class="dl ${bom?'up':'down'}">${d>0?'▲':'▼'} ${Math.abs(d)}${menorMelhor?'':' pts'} em ${Math.min(7,h.length-1)} dias</span>`};
@@ -1341,7 +1344,7 @@ function vIndicadores(){
     ['Contratos com vigência em dia',Math.round(P.comp.contratos*100),`${P.contagens.vencidos} com vigência vencida`,delta(P.contagens.vencidos,ant?.vencidos,true)],
     ['Processos ativos com gestor e fiscal',Math.round(P.comp.designacoes*100),`${P.indicadores.designados.valor} de ${P.indicadores.designados.total} processos`,''],
     ['Pendências resolvidas',Math.round(P.comp.pendencias*100),`${P.contagens.pendAbertas} ainda abertas`,delta(P.contagens.pendAbertas,ant?.pendAbertas,true)],
-    ['Execução do PCA',pca.length?Math.round(pcaOk/pca.length*100):0,`${pcaOk} de ${pca.length} itens realizados ou em execução`,''],
+    [`Execução do PCA ${PCA()?.ano||2027}`,pca.length?Math.round(pcaOk/pca.length*100):0,`${pcaOk} de ${pca.length} itens com processo em execução ou concluído`,''],
   ];
   const porCol=COLUNAS.map(c=>({rotulo:c.nome,id:c.id,partes:[{v:all.filter(p=>faseDe(p)===c.id).length,cor:'var(--brand)',nome:'processos'}]}));
   const ativos=all.filter(p=>!['concluido','encerrado'].includes(etapa(faseDe(p))));
@@ -1358,7 +1361,7 @@ function vIndicadores(){
   const etapaDe=soPca?it=>{const p=procDoItem(it);return p?etapa(faseDe(p)):'nao_iniciado'}:p=>etapa(faseDe(p));
   const base=soPca?itensPca:all,nSit=k=>base.filter(x=>etapaDe(x)===k).length,totSit=base.length;
   const colsDe=k=>COLUNAS.filter(c=>c.etapa===k).map(c=>c.nome);
-  const sub={nao_iniciado:soPca?'sem processo ou ainda na 1ª coluna':'',encerrado:'deserto, fracassado ou cancelado'};
+  const sub={nao_iniciado:soPca?'sem processo ou com processo ainda não iniciado':'',encerrado:'deserto, fracassado ou cancelado'};
   const secSit=`<section class="card wide"><div class="card-head"><h2>Processos por situação</h2>${PCA()?.itens?.length?`<div class="seg sit-seg" role="group" aria-label="Quais processos">
      <button type="button" data-sitpca="0" aria-pressed="${!soPca}">Todos os processos</button><button type="button" data-sitpca="1" aria-pressed="${!!soPca}">Só PCA ${PCA().ano||2027}</button></div>`:''}</div>
     <p class="muted small" style="margin:0">${soPca?`Os ${totSit} itens do PCA ${PCA().ano||2027}: os que ainda não têm processo contam como não iniciados; os demais seguem a etapa da coluna em que o processo está.`:`Os ${totSit} processos cadastrados, agrupados pela etapa de cada coluna do fluxo. Clique numa situação para ver só essas colunas no fluxo.`}</p>
@@ -1695,8 +1698,8 @@ const AJUDA=[
  {id:'parcerias',t:'Parcerias',aba:'parcerias',h:`<p>Tabela de parceiros: credenciamentos, convênios e acordos. Use "+ Nova parceria" para cadastrar. A situação mostra se está vigente, perto de vencer ou vencida.</p>`},
  {id:'pca',t:'Painel do PCA',aba:'pca',h:`<ul>
   <li>Mostra os itens do PCA 2027 com a data em que cada processo deve começar a ser instruído (início da instrução), a realização prevista e o valor estimado.</li>
-  <li><b>Situação:</b> "Previsto", "Começa em breve" (próximos 30 dias), "Início atrasado" (a data já passou e não há processo) ou "Iniciado" (há processo no fluxo ligado ao item).</li>
-  <li><b>Abrir o processo:</b> clique no item e use "Abrir processo a partir deste item". O processo nasce na primeira coluna do fluxo, já com setor, tipo e justificativa, e a tarefa do item passa a apontar para ele. Se o processo já existe, use "ligar a um processo que já existe".</li>
+  <li><b>Situação:</b> "Previsto", "Começa em breve" (próximos 30 dias), "Início atrasado" (a data já passou e o processo não começou) ou "Iniciado" (há processo ligado ao item numa coluna em andamento ou adiante). É a mesma regra do painel "Processos por situação" em Indicadores.</li>
+  <li><b>Abrir o processo:</b> clique no item e use "Abrir processo a partir deste item". O processo nasce na primeira coluna "em andamento" do fluxo (por exemplo, Planejamento), já com setor, tipo e justificativa, e a tarefa do item passa a apontar para ele. Se o processo já existe, use "ligar a um processo que já existe".</li>
   <li>Cada item tem uma tarefa "Iniciar processo" com prazo na data de início, que aparece em Tarefas e no Calendário. Ela nasce sem responsável; quem abrir o processo a partir do item passa a ser o responsável.</li>
   <li>Os itens fora do PCA do ano (renovações com vigência em outros anos, não incluídos e encerrados) ficam no fim da página.</li></ul>`},
  {id:'indicadores',t:'Indicadores',aba:'indicadores',h:`<p>Os indicadores do setor em faixas: <b>Atenção</b> (abaixo de 50), <b>Em evolução</b> (50 a 74), <b>Bom</b> (75 a 89) e <b>Exemplar</b> (90 ou mais). Também mostra quanto cada um variou nos últimos 7 dias e gráficos por coluna do fluxo, urgência, responsável e vigência.</p>`},
